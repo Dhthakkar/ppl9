@@ -1,0 +1,50 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    background-color: #050914;
+    color: #f8fafc;
+    font-family: 'Inter', 'Noto Sans Gujarati', system-ui, sans-serif;
+    overflow-x: hidden;
+  }
+}
+
+.glass-card {
+  background: linear-gradient(145deg, rgba(17, 27, 54, 0.88), rgba(10, 17, 36, 0.94));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(12px);
+}
+
+.gold-border {
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.seva-glow {
+  box-shadow: 0 0 36px rgba(249, 115, 22, 0.18);
+}
+
+@keyframes tickerScroll {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.ticker-track {
+  display: flex;
+  width: max-content;
+  animation: tickerScroll 42s linear infinite;
+}
+
+.ticker-track:hover {
+  animation-play-state: paused;
+}
+
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(1.25); }
+}
+
+.live-dot {
+  animation: pulseDot 1.4s ease-in-out infinite;
+}

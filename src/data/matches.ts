@@ -1,0 +1,27 @@
+import { Match } from '../types';
+
+export const INITIAL_MATCHES: Match[] = [
+  { id: 'M1', no: 1, stage: 'League', group: 'A', date: '18 Dec 2026', team1: 'gaumata-xi', team2: 'parkar-shoes-power-hitters', status: 'completed', t1Runs: 138, t1Wkts: 7, t1Overs: 15.0, t2Runs: 141, t2Wkts: 4, t2Overs: 13.4, winner: 'parkar-shoes-power-hitters', fours: 18, sixes: 9, topBatter: { name: 'Parth Tanna', runs: 48, balls: 29 }, topBowler: { name: 'Bhavesh J Daxini', wkts: 2, runs: 22 } },
+  { id: 'M2', no: 2, stage: 'League', group: 'B', date: '18 Dec 2026', team1: 'arvi-11', team2: 'jaliyan-11', status: 'completed', t1Runs: 124, t1Wkts: 8, t1Overs: 15.0, t2Runs: 128, t2Wkts: 5, t2Overs: 14.1, winner: 'jaliyan-11', fours: 16, sixes: 7, topBatter: { name: 'Jaliyan Opener', runs: 44, balls: 31 }, topBowler: { name: 'Jaliyan Pacer', wkts: 3, runs: 19 } },
+  { id: 'M3', no: 3, stage: 'League', group: 'A', date: '18 Dec 2026', team1: 'vananova-titans', team2: 'vaishnodevi-indians', status: 'completed', t1Runs: 152, t1Wkts: 5, t1Overs: 15.0, t2Runs: 139, t2Wkts: 8, t2Overs: 15.0, winner: 'vananova-titans', fours: 21, sixes: 11, topBatter: { name: 'Yogesh Dipchand Bhai Kotak', runs: 54, balls: 33 }, topBowler: { name: 'Parth Acharya', wkts: 3, runs: 24 } },
+  { id: 'M4', no: 4, stage: 'League', group: 'B', date: '19 Dec 2026', team1: 'thakkar-brothers', team2: 'barsaat-blasters', status: 'live', t1Runs: 156, t1Wkts: 6, t1Overs: 15.0, t2Runs: 45, t2Wkts: 2, t2Overs: 4.0, winner: null, fours: 19, sixes: 10, topBatter: { name: 'Naresh Anada', runs: 58, balls: 34 }, topBowler: { name: 'Sidhant Kothari', wkts: 2, runs: 14 }, note: 'Barsaat Blasters need 112 runs in 66 balls' },
+  { id: 'M5', no: 5, stage: 'League', group: 'B', date: '19 Dec 2026', team1: 'arvi-11', team2: 'thakkar-brothers', status: 'upcoming', t1Runs: null, t1Wkts: null, t1Overs: null, t2Runs: null, t2Wkts: null, t2Overs: null, winner: null, fours: 0, sixes: 0 },
+  { id: 'M6', no: 6, stage: 'League', group: 'A', date: '19 Dec 2026', team1: 'parkar-shoes-power-hitters', team2: 'vananova-titans', status: 'upcoming', t1Runs: null, t1Wkts: null, t1Overs: null, t2Runs: null, t2Wkts: null, t2Overs: null, winner: null, fours: 0, sixes: 0 },
+  { id: 'M7', no: 7, stage: 'League', group: 'C', date: '20 Dec 2026', team1: 'pihu-royals', team2: 'krishiv-comreds', status: 'upcoming', t1Runs: null, t1Wkts: null, t1Overs: null, t2Runs: null, t2Wkts: null, t2Overs: null, winner: null, fours: 0, sixes: 0 },
+  { id: 'M8', no: 8, stage: 'League', group: 'D', date: '20 Dec 2026', team1: 'parker-riders', team2: 'kavish-11', status: 'upcoming', t1Runs: null, t1Wkts: null, t1Overs: null, t2Runs: null, t2Wkts: null, t2Overs: null, winner: null, fours: 0, sixes: 0 },
+  { id: 'M9', no: 9, stage: 'League', group: 'C', date: '24 Dec 2026', team1: 'pihu-royals', team2: 'parker-tubes-challengers', status: 'upcoming', t1Runs: null, t1Wkts: null, t1Overs: null, t2Runs: null, t2Wkts: null, t2Overs: null, winner: null, fours: 0, sixes: 0 },
+  { id: 'M10', no: 10, stage: 'League', group: 'C', date: '24 Dec 2026', team1: 'dhyan-hitters', team2: 'krishiv-comreds', status: 'upcoming', t1Runs: null, t1Wkts: null, t1Overs: null, t2Runs: null, t2Wkts: null, t2Overs: null, winner: null, fours: 0, sixes: 0 },
+  { id: 'M11', no: 11, stage: 'League', group: 'D', date: '24 Dec 2026', team1: 'ramadhani-11', team2: 'nr-dominators', status: 'upcoming', t1Runs: null, t1Wkts: null, t1Overs: null, t2Runs: null, t2Wkts: null, t2Overs: null, winner: null, fours: 0, sixes: 0 },
+  { id: 'M12', no: 12, stage: 'League', group: 'B', date: '25 Dec 2026', team1: 'barsaat-blasters', team2: 'jaliyan-11', status: 'upcoming', t1Runs: null, t1Wkts: null, t1Overs: null, t2Runs: null, t2Wkts: null, t2Overs: null, winner: null, fours: 0, sixes: 0 },
+  { id: 'M13', no: 13, stage: 'League', group: 'A', date: '25 Dec 2026', team1: 'vaishnodevi-indians', team2: 'gaumata-xi', status: 'upcoming', t1Runs: null, t1Wkts: null, t1Overs: null, t2Runs: null, t2Wkts: null, t2Overs: null, winner: null, fours: 0, sixes: 0 },
+  { id: 'M14', no: 14, stage: 'League', group: 'C', date: '25 Dec 2026', team1: 'dhyan-hitters', team2: 'parker-tubes-challengers', status: 'upcoming', t1Runs: null, t1Wkts: null, t1Overs: null, t2Runs: null, t2Wkts: null, t2Overs: null, winner: null, fours: 0, sixes: 0 },
+  { id: 'M15', no: 15, stage: 'League', group: 'D', date: '25 Dec 2026', team1: 'parker-riders', team2: 'nr-dominators', status: 'upcoming', t1Runs: null, t1Wkts: null, t1Overs: null, t2Runs: null, t2Wkts: null, t2Overs: null, winner: null, fours: 0, sixes: 0 },
+  { id: 'M16', no: 16, stage: 'League', group: 'D', date: '25 Dec 2026', team1: 'ramadhani-11', team2: 'kavish-11', status: 'upcoming', t1Runs: null, t1Wkts: null, t1Overs: null, t2Runs: null, t2Wkts: null, t2Overs: null, winner: null, fours: 0, sixes: 0 }
+];
+
+export const ARCHIVE_SEASONS = [
+  { id: 's9', label: 'Season 9 · Dec 2026 (Ahmedabad)', venue: "Eve's Garden, Ahmedabad", teams: 16, matches: 23, status: 'Ongoing Live' },
+  { id: 's5', label: 'Season 5 · PPL 5 (CricHeroes Archive)', venue: 'Gujarat', teams: 16, matches: 23, status: 'Archived' },
+  { id: 's4', label: 'Season 4 · Dec 2021 – Jan 2022 (Ahmedabad)', venue: 'Ahmedabad · 43,477 Views', teams: 16, matches: 21, status: 'Archived' },
+  { id: 's3', label: 'Season 3 · Sunrise Cricket Ground (Ahmedabad)', venue: 'Sunrise Cricket Ground, Ahmedabad', teams: 12, matches: 19, status: 'Archived' }
+];
