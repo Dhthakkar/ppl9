@@ -980,7 +980,7 @@ export default function App() {
                       <YAxis stroke="#94a3b8" fontSize={11} />
                       <Tooltip
                         contentStyle={{ backgroundColor: '#0F1B3D', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 12 }}
-                        formatter={(val: number) => formatINR(val)}
+                        formatter={(val) => formatINR(Number(val))}
                       />
                       <Bar dataKey="spend" fill="#F59E0B" radius={[8, 8, 0, 0]} />
                     </BarChart>
