@@ -58,7 +58,21 @@ export const INITIAL_TEAMS: Team[] = [
       { name: 'Gautam', role: 'Batter (Icon)', price: 0 }
     ]
   },
-  { id: 'parkar-shoes-power-hitters', name: 'Parkar Shoes Power Hitters', short: 'PSH', group: 'A', colors: ['#059669', '#064E3B'], motto: 'Power & Pace', players: [] },
+  { id: 'parkar-shoes-power-hitters', name: 'Parkar Shoes Power Hitters', short: 'PSH', group: 'A', colors: ['#059669', '#064E3B'], motto: 'Power & Pace', players: [
+      { name: "Abhishek Halani", role: 'Squad Player', price: 0 },
+      { name: "Anil Aacharya", role: 'Squad Player', price: 0 },
+      { name: "Darshan Thakkar", role: 'Squad Player', price: 0 },
+      { name: "H Kumar", role: 'Squad Player', price: 0 },
+      { name: "Harsh", role: 'Squad Player', price: 0 },
+      { name: "Kush Daxini", role: 'Squad Player', price: 0 },
+      { name: "Naresh Anada(LALO)", role: 'Squad Player', price: 0 },
+      { name: "Prakash Daxini", role: 'Squad Player', price: 0 },
+      { name: "Raghav", role: 'Squad Player', price: 0 },
+      { name: "Rajnikant Daxini", role: 'Squad Player', price: 0 },
+      { name: "Rd Majithiya", role: 'Squad Player', price: 0 },
+      { name: "Sandip", role: 'Squad Player', price: 0 },
+      { name: "Siddhant Kothari", role: 'Squad Player', price: 0 }
+    ] },
   {
     id: 'thakkar-brothers', name: 'Thakkar Brothers', short: 'TKB', group: 'B',
     colors: ['#0284C7', '#0C4A6E'], motto: 'United We Strike',
@@ -78,9 +92,52 @@ export const INITIAL_TEAMS: Team[] = [
       { name: 'Harsh Chayla', role: 'Batter (Icon)', price: 0 }
     ]
   },
-  { id: 'barsaat-blasters', name: 'Barsaat Blasters', short: 'BBL', group: 'B', colors: ['#7C3AED', '#4C1D95'], motto: 'Storm the Pitch', players: [] },
-  { id: 'jaliyan-11', name: 'Jaliyan 11', short: 'J11', group: 'B', colors: ['#EA580C', '#7C2D12'], motto: 'Devotion & Grit', players: [] },
-  { id: 'arvi-11', name: 'Arvi 11', short: 'ARV', group: 'B', colors: ['#DB2777', '#831843'], motto: 'Fearless Play', players: [] },
+  { id: 'barsaat-blasters', name: 'Barsaat Blasters', short: 'BBL', group: 'B', colors: ['#7C3AED', '#4C1D95'], motto: 'Storm the Pitch', players: [
+      { name: "Akshay Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Dhaval Halani (DeNny)", role: 'Squad Player', price: 0 },
+      { name: "Dhruv Palan", role: 'Squad Player', price: 0 },
+      { name: "Gautam Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Jitu Kakkad", role: 'Squad Player', price: 0 },
+      { name: "Nakul Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Parth Acharya", role: 'Squad Player', price: 0 },
+      { name: "Prince Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Prince Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Rohit Kakkad", role: 'Squad Player', price: 0 },
+      { name: "Sagar Majithiya", role: 'Squad Player', price: 0 },
+      { name: "Sultan the boss", role: 'Squad Player', price: 0 },
+      { name: "Vicky Kotak", role: 'Squad Player', price: 0 },
+      { name: "Yogesh", role: 'Squad Player', price: 0 }
+    ] },
+  { id: 'jaliyan-11', name: 'Jaliyan 11', short: 'J11', group: 'B', colors: ['#EA580C', '#7C2D12'], motto: 'Devotion & Grit', players: [
+      { name: "Aayush Daxini", role: 'Squad Player', price: 0 },
+      { name: "Arvind (AD)", role: 'Squad Player', price: 0 },
+      { name: "Chetan Jalaram", role: 'Squad Player', price: 0 },
+      { name: "Divyang", role: 'Squad Player', price: 0 },
+      { name: "Mahasukh Tanna", role: 'Squad Player', price: 0 },
+      { name: "Mehul Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Mohit Thakker", role: 'Squad Player', price: 0 },
+      { name: "Raj Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Rudra Acharya", role: 'Squad Player', price: 0 },
+      { name: "Sajan Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Thakkar Dhruv", role: 'Squad Player', price: 0 },
+      { name: "Ummed Raj Singh", role: 'Squad Player', price: 0 },
+      { name: "Vinay Thakkar", role: 'Squad Player', price: 0 }
+    ] },
+  { id: 'arvi-11', name: 'Arvi 11', short: 'ARV', group: 'B', colors: ['#DB2777', '#831843'], motto: 'Fearless Play', players: [
+      { name: "Anish", role: 'Squad Player', price: 0 },
+      { name: "Bhavesh Daxini", role: 'Squad Player', price: 0 },
+      { name: "Divyang Jobanputra", role: 'Squad Player', price: 0 },
+      { name: "Haresh Tanna", role: 'Squad Player', price: 0 },
+      { name: "Maharshi Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Mirchu Thakkar", role: 'Squad Player', price: 0 },
+      { name: "NAVIN Kariya", role: 'Squad Player', price: 0 },
+      { name: "Nimesh Majethiya", role: 'Squad Player', price: 0 },
+      { name: "Parth Tanna", role: 'Squad Player', price: 0 },
+      { name: "Smit Tanna", role: 'Squad Player', price: 0 },
+      { name: "Thakkar Hiren Kalpeshbhai", role: 'Squad Player', price: 0 },
+      { name: "Thakkar Kush", role: 'Squad Player', price: 0 },
+      { name: "Thakkar nirav", role: 'Squad Player', price: 0 }
+    ] },
   {
     id: 'parker-tubes-challengers', name: 'Parker Tubes Challengers', short: 'PTC', group: 'C',
     colors: ['#D97706', '#78350F'], motto: 'Built Tough',
@@ -119,12 +176,96 @@ export const INITIAL_TEAMS: Team[] = [
       { name: 'Shailesh Pujara', role: 'All Rounder (Icon)', price: 0 }
     ]
   },
-  { id: 'pihu-royals', name: 'Pihu Royals', short: 'PRY', group: 'C', colors: ['#9333EA', '#3B0764'], motto: 'Royal Precision', players: [] },
-  { id: 'krishiv-comreds', name: 'Krishiv Comreds', short: 'KCM', group: 'C', colors: ['#0D9488', '#134E4A'], motto: 'Brotherhood First', players: [] },
-  { id: 'parker-riders', name: 'Parker Riders', short: 'PKR', group: 'D', colors: ['#4F46E5', '#1E1B4B'], motto: 'Ride to Victory', players: [] },
-  { id: 'nr-dominators', name: 'NR Dominators', short: 'NRD', group: 'D', colors: ['#B91C1C', '#450A0A'], motto: 'Dominate Every Over', players: [] },
-  { id: 'ramadhani-11', name: 'Ramadhani 11', short: 'R11', group: 'D', colors: ['#CA8A04', '#713F12'], motto: 'Faith & Fire', players: [] },
-  { id: 'kavish-11', name: 'Kavish 11', short: 'K11', group: 'D', colors: ['#0891B2', '#164E63'], motto: 'Relentless Spirit', players: [] }
+  { id: 'pihu-royals', name: 'Pihu Royals', short: 'PRY', group: 'C', colors: ['#9333EA', '#3B0764'], motto: 'Royal Precision', players: [
+      { name: "Amit Palan", role: 'Squad Player', price: 0 },
+      { name: "Chirag Tanna", role: 'Squad Player', price: 0 },
+      { name: "Deepak Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Dishant Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Kavya", role: 'Squad Player', price: 0 },
+      { name: "Kiran Jobanputra", role: 'Squad Player', price: 0 },
+      { name: "Meet Kothari", role: 'Squad Player', price: 0 },
+      { name: "Raj", role: 'Squad Player', price: 0 },
+      { name: "Ravi", role: 'Squad Player', price: 0 },
+      { name: "Ruturaj Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Savai Tanna", role: 'Squad Player', price: 0 },
+      { name: "Vipul Acharya", role: 'Squad Player', price: 0 },
+      { name: "Vishal Thakkar", role: 'Squad Player', price: 0 }
+    ] },
+  { id: 'krishiv-comreds', name: 'Krishiv Comreds', short: 'KCM', group: 'C', colors: ['#0D9488', '#134E4A'], motto: 'Brotherhood First', players: [
+      { name: "Dhaval Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Jigar Thacker", role: 'Squad Player', price: 0 },
+      { name: "Kishor Majithia", role: 'Squad Player', price: 0 },
+      { name: "Pratap Tanna", role: 'Squad Player', price: 0 },
+      { name: "Raj", role: 'Squad Player', price: 0 },
+      { name: "Ramesh", role: 'Squad Player', price: 0 },
+      { name: "Rushabh Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Sahil", role: 'Squad Player', price: 0 },
+      { name: "Sumit Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Thakkar Madhav", role: 'Squad Player', price: 0 },
+      { name: "Vivek R Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Vivek Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Vivek Thakkar", role: 'Squad Player', price: 0 }
+    ] },
+  { id: 'parker-riders', name: 'Parker Riders', short: 'PKR', group: 'D', colors: ['#4F46E5', '#1E1B4B'], motto: 'Ride to Victory', players: [
+      { name: "Anand Majethiya", role: 'Squad Player', price: 0 },
+      { name: "Chirag Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Daxini SB", role: 'Squad Player', price: 0 },
+      { name: "Kalyan Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Karan Majethiya", role: 'Squad Player', price: 0 },
+      { name: "Lakhan", role: 'Squad Player', price: 0 },
+      { name: "Mirchu Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Om Prakash Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Parth Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Savai", role: 'Squad Player', price: 0 },
+      { name: "Sunder Kakkad", role: 'Squad Player', price: 0 },
+      { name: "Vishal thakkar", role: 'Squad Player', price: 0 },
+      { name: "Yash Tanna", role: 'Squad Player', price: 0 }
+    ] },
+  { id: 'nr-dominators', name: 'NR Dominators', short: 'NRD', group: 'D', colors: ['#B91C1C', '#450A0A'], motto: 'Dominate Every Over', players: [
+      { name: "Bitu Thakkar", role: 'Squad Player', price: 0 },
+      { name: "drRahul jobanputra", role: 'Squad Player', price: 0 },
+      { name: "Hem Thacker", role: 'Squad Player', price: 0 },
+      { name: "Kashyap Kakkad", role: 'Squad Player', price: 0 },
+      { name: "Nayan", role: 'Squad Player', price: 0 },
+      { name: "Paresh.Thakker(Mr..Pro,,)", role: 'Squad Player', price: 0 },
+      { name: "Parth Majithiya", role: 'Squad Player', price: 0 },
+      { name: "Piyush Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Sunil Songara", role: 'Squad Player', price: 0 },
+      { name: "Thakkar Harsh", role: 'Squad Player', price: 0 },
+      { name: "Umesh Kakkad", role: 'Squad Player', price: 0 },
+      { name: "Vishal Kotak", role: 'Squad Player', price: 0 },
+      { name: "Vivek Tanna", role: 'Squad Player', price: 0 }
+    ] },
+  { id: 'ramadhani-11', name: 'Ramadhani 11', short: 'R11', group: 'D', colors: ['#CA8A04', '#713F12'], motto: 'Faith & Fire', players: [
+      { name: "Harshil Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Jaimin Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Kamlesh Udecha", role: 'Squad Player', price: 0 },
+      { name: "Krish", role: 'Squad Player', price: 0 },
+      { name: "Krishna Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Maharshi", role: 'Squad Player', price: 0 },
+      { name: "Manish Jobanputra", role: 'Squad Player', price: 0 },
+      { name: "Netra Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Nishant Thakkar", role: 'Squad Player', price: 0 },
+      { name: "RISHIT THAKKAR", role: 'Squad Player', price: 0 },
+      { name: "Rudra Acharya", role: 'Squad Player', price: 0 },
+      { name: "Tanmay Majithiya", role: 'Squad Player', price: 0 },
+      { name: "Yash Thakkar", role: 'Squad Player', price: 0 }
+    ] },
+  { id: 'kavish-11', name: 'Kavish 11', short: 'K11', group: 'D', colors: ['#0891B2', '#164E63'], motto: 'Relentless Spirit', players: [
+      { name: "Ajay Karia", role: 'Squad Player', price: 0 },
+      { name: "Ashish Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Hemang Jobanputra", role: 'Squad Player', price: 0 },
+      { name: "Ishan Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Jigar Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Kalpesh", role: 'Squad Player', price: 0 },
+      { name: "Lakhan", role: 'Squad Player', price: 0 },
+      { name: "Mehul", role: 'Squad Player', price: 0 },
+      { name: "Parth Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Sandeep Thakkar", role: 'Squad Player', price: 0 },
+      { name: "Thakkar Savai", role: 'Squad Player', price: 0 },
+      { name: "Yogesh Tanna", role: 'Squad Player', price: 0 },
+      { name: "Zalak", role: 'Squad Player', price: 0 }
+    ] }
 ];
 
 export const VETERANS_50_PLUS: VeteranPlayer[] = [

@@ -10,6 +10,14 @@ export function oversToDecimal(ov: number): number {
   return whole + balls / 6;
 }
 
+export function parseOversStringToBalls(ovStr: string): number {
+  const num = parseFloat(ovStr || '0');
+  if (Number.isNaN(num)) return 0;
+  const whole = Math.floor(num);
+  const rem = Math.round((num - whole) * 10);
+  return whole * 6 + rem;
+}
+
 export function computeStandings(teams: Team[], matches: Match[]): Record<GroupCode, StandingRow[]> {
   const acc: Record<string, StandingRow & { rf: number; of: number; ra: number; oa: number }> = {};
   teams.forEach((team) => {
@@ -64,18 +72,134 @@ export function computeSevaTotal(pledges: Pledge[]): number {
   return pledges.reduce((sum, p) => sum + Number(p.amount) * Number(p.hits), 0);
 }
 
-export function computeLeaderboards(matches: Match[]) {
-  const batters: Record<string, number> = {};
-  const bowlers: Record<string, number> = {};
+export interface SeasonBatterRow {
+  name: string;
+  team: string;
+  innings: number;
+  runs: number;
+  balls: number;
+  hs: number;
+  fours: number;
+  sixes: number;
+  sr: number;
+}
+
+export interface SeasonBowlerRow {
+  name: string;
+  team: string;
+  innings: number;
+  overs: string;
+  balls: number;
+  runs: number;
+  wickets: number;
+  best: string;
+  bestWkts: number;
+  bestRuns: number;
+  econ: number;
+}
+
+export function computeLeaderboards(matches: Match[], teamMap?: Record<string, Team>) {
+  const batMap: Record<string, SeasonBatterRow> = {};
+  const bowlMap: Record<string, SeasonBowlerRow> = {};
   let totalFours = 0;
   let totalSixes = 0;
-  matches.forEach((m) => {
-    totalFours += m.fours || 0;
-    totalSixes += m.sixes || 0;
-    if (m.topBatter?.name) batters[m.topBatter.name] = (batters[m.topBatter.name] || 0) + m.topBatter.runs;
-    if (m.topBowler?.name) bowlers[m.topBowler.name] = (bowlers[m.topBowler.name] || 0) + m.topBowler.wkts;
-  });
-  const topBat = Object.entries(batters).sort((a, b) => b[1] - a[1])[0] || ['Naresh Anada', 58];
-  const topBowl = Object.entries(bowlers).sort((a, b) => b[1] - a[1])[0] || ['Parth Acharya', 3];
-  return { topBat, topBowl, totalFours, totalSixes };
+  let totalRuns = 0;
+  let totalWickets = 0;
+
+  const teamName = (id: string) => teamMap?.[id]?.name || id.replace(/-/g, ' ');
+
+  matches
+    .filter((m) => m.status === 'completed')
+    .forEach((m) => {
+      totalFours += m.fours || 0;
+      totalSixes += m.sixes || 0;
+      totalRuns += (m.t1Runs || 0) + (m.t2Runs || 0);
+      totalWickets += (m.t1Wkts || 0) + (m.t2Wkts || 0);
+
+      const processBat = (lines: Match['innings1Batting'], tId: string) => {
+        (lines || []).forEach((b) => {
+          const key = b.name.toLowerCase().trim();
+          if (!batMap[key]) {
+            batMap[key] = {
+              name: b.name,
+              team: teamName(tId),
+              innings: 0,
+              runs: 0,
+              balls: 0,
+              hs: 0,
+              fours: 0,
+              sixes: 0,
+              sr: 0,
+            };
+          }
+          const rec = batMap[key];
+          rec.innings += 1;
+          rec.runs += b.runs;
+          rec.balls += b.balls;
+          rec.hs = Math.max(rec.hs, b.runs);
+          rec.fours += b.fours;
+          rec.sixes += b.sixes;
+          rec.sr = rec.balls > 0 ? Number(((rec.runs / rec.balls) * 100).toFixed(1)) : 0;
+        });
+      };
+
+      const processBowl = (lines: Match['innings1Bowling'], tId: string) => {
+        (lines || []).forEach((bw) => {
+          const key = bw.name.toLowerCase().trim();
+          if (!bowlMap[key]) {
+            bowlMap[key] = {
+              name: bw.name,
+              team: teamName(tId),
+              innings: 0,
+              overs: '0.0',
+              balls: 0,
+              runs: 0,
+              wickets: 0,
+              best: '0/0',
+              bestWkts: -1,
+              bestRuns: 999,
+              econ: 0,
+            };
+          }
+          const rec = bowlMap[key];
+          rec.innings += 1;
+          rec.balls += parseOversStringToBalls(bw.overs);
+          rec.runs += bw.runs;
+          rec.wickets += bw.wickets;
+          if (bw.wickets > rec.bestWkts || (bw.wickets === rec.bestWkts && bw.runs < rec.bestRuns)) {
+            rec.bestWkts = bw.wickets;
+            rec.bestRuns = bw.runs;
+            rec.best = `${bw.wickets}/${bw.runs}`;
+          }
+          rec.overs = `${Math.floor(rec.balls / 6)}.${rec.balls % 6}`;
+          rec.econ = rec.balls > 0 ? Number((rec.runs / (rec.balls / 6)).toFixed(2)) : 0;
+        });
+      };
+
+      processBat(m.innings1Batting, m.team1);
+      processBat(m.innings2Batting, m.team2);
+      processBowl(m.innings1Bowling, m.team2);
+      processBowl(m.innings2Bowling, m.team1);
+    });
+
+  const orangeCapList = Object.values(batMap).sort((a, b) => b.runs - a.runs || b.sr - a.sr);
+  const purpleCapList = Object.values(bowlMap).sort((a, b) => b.wickets - a.wickets || a.econ - b.econ);
+  const sixesList = [...orangeCapList].filter((b) => b.sixes > 0).sort((a, b) => b.sixes - a.sixes || b.runs - a.runs);
+  const foursList = [...orangeCapList].filter((b) => b.fours > 0).sort((a, b) => b.fours - a.fours || b.runs - a.runs);
+
+  const topBat: [string, number] = orangeCapList[0] ? [orangeCapList[0].name, orangeCapList[0].runs] : ['TBA', 0];
+  const topBowl: [string, number] = purpleCapList[0] ? [purpleCapList[0].name, purpleCapList[0].wickets] : ['TBA', 0];
+
+  return {
+    topBat,
+    topBowl,
+    totalFours,
+    totalSixes,
+    totalRuns,
+    totalWickets,
+    orangeCapList,
+    purpleCapList,
+    sixesList,
+    foursList,
+  };
 }

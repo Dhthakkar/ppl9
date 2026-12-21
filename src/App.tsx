@@ -31,12 +31,15 @@ import {
   CheckCircle2,
   Phone,
   Stethoscope,
+  History,
 } from 'lucide-react';
 import {
   DonationUpload,
   GroupCode,
   Lang,
   Match,
+  PastMatch,
+  PlayerCareerStat,
   Pledge,
   PledgeTargetType,
   Team,
@@ -45,7 +48,8 @@ import {
 } from './types';
 import { I18N } from './i18n/translations';
 import { INITIAL_TEAMS, VETERANS_50_PLUS } from './data/teams';
-import { ARCHIVE_SEASONS, INITIAL_MATCHES } from './data/matches';
+import { INITIAL_MATCHES } from './data/matches';
+import { CAREER_PLAYER_STATS, PAST_TOURNAMENTS } from './data/pastTournaments';
 import { INITIAL_PLEDGES } from './data/pledges';
 import {
   COMMITTEE_MEMBERS,
@@ -62,14 +66,16 @@ import { TeamShield } from './components/TeamShield';
 import { VenueMap } from './components/VenueMap';
 import { ScorecardModal } from './components/ScorecardModal';
 import { AdminDonationModal } from './components/AdminDonationModal';
+import { PastTournamentsView } from './components/PastTournamentsView';
+import { PlayerProfileModal } from './components/PlayerProfileModal';
 
 const STORAGE_KEYS = {
   lang: 'ppl09_lang',
-  matches: 'ppl09_matches_v3',
+  matches: 'ppl09_matches_v4',
   pledges: 'ppl09_pledges_v3',
   customEvents: 'ppl09_custom_events_v1',
   donationUploads: 'ppl09_donation_uploads_v1',
-  teams: 'ppl09_teams_v3',
+  teams: 'ppl09_teams_v4',
   user: 'ppl09_user_v3',
 };
 
@@ -109,6 +115,15 @@ export default function App() {
   const [teamSearch, setTeamSearch] = useState('');
   const [selectedTeam, setSelectedTeam] = useState<Team | null>(null);
   const [scorecardMatchId, setScorecardMatchId] = useState<string | null>(null);
+  const [activePastScorecard, setActivePastScorecard] = useState<{ match: PastMatch; seasonLabel: string } | null>(null);
+  const [selectedPastSeasonId, setSelectedPastSeasonId] = useState<string | null>(null);
+  const [selectedPlayerProfile, setSelectedPlayerProfile] = useState<PlayerCareerStat | null>(null);
+
+  // Stats Center filters
+  const [statsScope, setStatsScope] = useState<'current' | 'career'>('current');
+  const [statsCategory, setStatsCategory] = useState<'runs' | 'wickets' | 'sixes' | 'fours' | 'auction'>('runs');
+  const [playerStatsSearch, setPlayerStatsSearch] = useState('');
+
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [adminUnlocked, setAdminUnlocked] = useState(false);
@@ -159,6 +174,23 @@ export default function App() {
     setTimeout(() => setToast(null), 3200);
   };
 
+  const openPlayerByName = (rawName: string) => {
+    const clean = rawName.toLowerCase().trim();
+    const exact = CAREER_PLAYER_STATS.find((p) => p.name.toLowerCase().trim() === clean);
+    if (exact) {
+      setSelectedPlayerProfile(exact);
+      return;
+    }
+    const partial = CAREER_PLAYER_STATS.find(
+      (p) => p.name.toLowerCase().includes(clean) || clean.includes(p.name.toLowerCase())
+    );
+    if (partial) {
+      setSelectedPlayerProfile(partial);
+    } else {
+      showToast(`No multi-match career card logged yet for ${rawName}`);
+    }
+  };
+
   const allSevaEvents = useMemo(() => {
     const merged = [...DEFAULT_SEVA_EVENTS];
     customEvents.forEach((ev) => {
@@ -176,7 +208,41 @@ export default function App() {
   }, [teams]);
 
   const standings = useMemo(() => computeStandings(teams, matches), [teams, matches]);
-  const leaderboards = useMemo(() => computeLeaderboards(matches), [matches]);
+  const leaderboards = useMemo(() => computeLeaderboards(matches, teamMap), [matches, teamMap]);
+
+  // Career leaderboards across Seasons 02–09
+  const careerLeaderboards = useMemo(() => {
+    const q = playerStatsSearch.trim().toLowerCase();
+    const base = q
+      ? CAREER_PLAYER_STATS.filter(
+          (p) => p.name.toLowerCase().includes(q) || p.teams.some((tm) => tm.toLowerCase().includes(q))
+        )
+      : CAREER_PLAYER_STATS;
+
+    return {
+      runs: [...base].filter((p) => p.runs > 0).sort((a, b) => b.runs - a.runs || b.sr - a.sr).slice(0, 30),
+      wickets: [...base].filter((p) => p.wickets > 0).sort((a, b) => b.wickets - a.wickets || a.econ - b.econ).slice(0, 30),
+      sixes: [...base].filter((p) => p.sixes > 0).sort((a, b) => b.sixes - a.sixes || b.runs - a.runs).slice(0, 30),
+      fours: [...base].filter((p) => p.fours > 0).sort((a, b) => b.fours - a.fours || b.runs - a.runs).slice(0, 30),
+    };
+  }, [playerStatsSearch]);
+
+  const filteredCurrentBatters = useMemo(() => {
+    const q = playerStatsSearch.trim().toLowerCase();
+    const src =
+      statsCategory === 'sixes'
+        ? leaderboards.sixesList
+        : statsCategory === 'fours'
+        ? leaderboards.foursList
+        : leaderboards.orangeCapList;
+    return q ? src.filter((b) => b.name.toLowerCase().includes(q) || b.team.toLowerCase().includes(q)) : src.slice(0, 25);
+  }, [leaderboards, statsCategory, playerStatsSearch]);
+
+  const filteredCurrentBowlers = useMemo(() => {
+    const q = playerStatsSearch.trim().toLowerCase();
+    const src = leaderboards.purpleCapList;
+    return q ? src.filter((b) => b.name.toLowerCase().includes(q) || b.team.toLowerCase().includes(q)) : src.slice(0, 25);
+  }, [leaderboards, playerStatsSearch]);
 
   // Show real verified total only when real (non-sample) community pledges or Committee uploads exist; otherwise show ₹XX,XXX
   const verifiedSevaTotal = useMemo(() => {
@@ -211,7 +277,7 @@ export default function App() {
 
   const spendChartData = useMemo(() => {
     return teams
-      .filter((tm) => tm.players.length > 0)
+      .filter((tm) => tm.players.some((p) => p.price > 0))
       .map((tm) => ({
         name: tm.short,
         fullName: tm.name,
@@ -243,6 +309,12 @@ export default function App() {
     () => matches.find((m) => m.id === scorecardMatchId) || null,
     [matches, scorecardMatchId]
   );
+
+  // Featured matches on Home: show 4 most recent completed matches first
+  const featuredHomeMatches = useMemo(() => {
+    const completed = matches.filter((m) => m.status === 'completed').slice(-4).reverse();
+    return completed.length > 0 ? completed : matches.slice(0, 4);
+  }, [matches]);
 
   const handleSaveCustomEvent = () => {
     const clean = customEventInput.trim();
@@ -339,6 +411,7 @@ export default function App() {
     { id: 'standings', label: t.navStandings, icon: <Trophy className="w-4 h-4" /> },
     { id: 'teams', label: t.navTeams, icon: <Users className="w-4 h-4" /> },
     { id: 'stats', label: t.navStats, icon: <BarChart3 className="w-4 h-4" /> },
+    { id: 'history', label: t.navHistory, icon: <History className="w-4 h-4" /> },
     { id: 'seva', label: t.navSeva, icon: <Heart className="w-4 h-4" /> },
     { id: 'committee', label: t.navCommittee, icon: <Shield className="w-4 h-4" /> },
   ];
@@ -367,8 +440,8 @@ export default function App() {
 
       {/* Main Sticky Navbar */}
       <header className="sticky top-0 z-40 bg-navy-950/90 backdrop-blur-md border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-3">
-          <button onClick={() => setView('home')} className="flex items-center gap-2.5 text-left">
+        <div className="max-w-7xl mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-2">
+          <button onClick={() => setView('home')} className="flex items-center gap-2.5 text-left shrink-0">
             <img
               src="./images/trophy-emblem.jpg"
               alt="PPL 09 Emblem"
@@ -382,12 +455,15 @@ export default function App() {
             </div>
           </button>
 
-          <nav className="hidden lg:flex items-center gap-1">
+          <nav className="hidden lg:flex items-center gap-0.5">
             {navItems.map((item) => (
               <button
                 key={item.id}
-                onClick={() => setView(item.id)}
-                className={`px-3 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition ${
+                onClick={() => {
+                  setView(item.id);
+                  if (item.id === 'history') setSelectedPastSeasonId(null);
+                }}
+                className={`px-2.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition ${
                   view === item.id
                     ? 'bg-amber-500 text-navy-950 shadow-md'
                     : 'text-slate-300 hover:text-white hover:bg-white/10'
@@ -429,7 +505,7 @@ export default function App() {
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-xs font-extrabold text-indigo-200"
             >
               <Lock className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{t.committeeBtn}</span>
+              <span className="hidden xl:inline">{t.committeeBtn}</span>
             </button>
           </div>
         </div>
@@ -475,16 +551,19 @@ export default function App() {
                       <span>{t.heroPledgeBtn}</span>
                     </button>
                     <button
-                      onClick={() => setView('committee')}
+                      onClick={() => {
+                        setView('history');
+                        setSelectedPastSeasonId(null);
+                      }}
                       className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-sm transition"
                     >
-                      <MapPin className="w-4 h-4 text-amber-400" />
-                      <span>{t.venueMapBtn}</span>
+                      <History className="w-4 h-4 text-amber-400" />
+                      <span>{lang === 'gu' ? 'પાછલી સીઝન (02–08)' : 'Past Seasons (02–08)'}</span>
                     </button>
                   </div>
                 </div>
 
-                {/* Shree Jalaram Gaushala Verified Card (no static dummy ₹ total, no Local Edge Cache) */}
+                {/* Shree Jalaram Gaushala Verified Card */}
                 <div className="lg:col-span-5 glass-card rounded-2xl p-5 border border-amber-400/35 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
@@ -518,6 +597,56 @@ export default function App() {
                   </div>
                 </div>
               </div>
+            </section>
+
+            {/* Quick Tournament Pulse Strip (Real PPL 09 Stats) */}
+            <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              <button
+                onClick={() => {
+                  setStatsScope('current');
+                  setStatsCategory('runs');
+                  setView('stats');
+                }}
+                className="text-left rounded-2xl bg-gradient-to-br from-orange-500/20 to-navy-900 border border-orange-400/35 p-4 hover:border-orange-400 transition"
+              >
+                <div className="text-[10px] font-black uppercase text-orange-300">{t.orangeCap}</div>
+                <div className="text-base font-black text-white mt-1 truncate">{leaderboards.topBat[0]}</div>
+                <div className="text-orange-300 font-extrabold">{leaderboards.topBat[1]} Runs · PPL 09</div>
+              </button>
+              <button
+                onClick={() => {
+                  setStatsScope('current');
+                  setStatsCategory('wickets');
+                  setView('stats');
+                }}
+                className="text-left rounded-2xl bg-gradient-to-br from-purple-500/20 to-navy-900 border border-purple-400/35 p-4 hover:border-purple-400 transition"
+              >
+                <div className="text-[10px] font-black uppercase text-purple-300">{t.purpleCap}</div>
+                <div className="text-base font-black text-white mt-1 truncate">{leaderboards.topBowl[0]}</div>
+                <div className="text-purple-300 font-extrabold">{leaderboards.topBowl[1]} Wickets · PPL 09</div>
+              </button>
+              <button
+                onClick={() => setView('matches')}
+                className="text-left rounded-2xl bg-navy-900/90 border border-white/10 p-4 hover:border-amber-400/40 transition"
+              >
+                <div className="text-[10px] font-black uppercase text-amber-300">PPL 09 Boundaries</div>
+                <div className="text-lg font-black text-white mt-1">
+                  {leaderboards.totalSixes} <span className="text-xs text-amber-400">6s</span> · {leaderboards.totalFours}{' '}
+                  <span className="text-xs text-emerald-400">4s</span>
+                </div>
+                <div className="text-slate-400">{leaderboards.totalRuns.toLocaleString('en-IN')} Total Runs</div>
+              </button>
+              <button
+                onClick={() => {
+                  setView('history');
+                  setSelectedPastSeasonId(null);
+                }}
+                className="text-left rounded-2xl bg-navy-900/90 border border-white/10 p-4 hover:border-amber-400/40 transition"
+              >
+                <div className="text-[10px] font-black uppercase text-emerald-300">PPL Multi-Season Archive</div>
+                <div className="text-lg font-black text-white mt-1">8 Seasons · 95+ Matches</div>
+                <div className="text-slate-400">{CAREER_PLAYER_STATS.length} Career Profiles →</div>
+              </button>
             </section>
 
             {/* Broadcast Theater & Match Center */}
@@ -584,7 +713,7 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Featured Match Center */}
+              {/* Featured Match Center (Latest Real PPL 09 Results) */}
               <div className="lg:col-span-5 glass-card rounded-2xl p-5 border border-white/10 space-y-3">
                 <div className="flex items-center justify-between">
                   <h2 className="text-base font-black text-white">{t.featuredMatches}</h2>
@@ -593,7 +722,7 @@ export default function App() {
                   </button>
                 </div>
                 <div className="space-y-2.5">
-                  {matches.slice(0, 4).map((m) => {
+                  {featuredHomeMatches.map((m) => {
                     const t1 = teamMap[m.team1];
                     const t2 = teamMap[m.team2];
                     if (!t1 || !t2) return null;
@@ -646,7 +775,7 @@ export default function App() {
                             onClick={() => setScorecardMatchId(m.id)}
                             className="font-extrabold text-amber-400 hover:text-amber-300 shrink-0 ml-2"
                           >
-                            Scorecard →
+                            Full Scorecard →
                           </button>
                         </div>
                       </div>
@@ -754,7 +883,7 @@ export default function App() {
                           <span>{t1.name}</span>
                         </div>
                         <span className="font-black text-white">
-                          {m.t1Runs !== null ? `${m.t1Runs}/${m.t1Wkts} (${m.t1Overs})` : 'TBA'}
+                          {m.t1Runs !== null ? `${m.t1Runs}/${m.t1Wkts} (${m.t1Overs})` : 'Upcoming'}
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
@@ -763,19 +892,19 @@ export default function App() {
                           <span>{t2.name}</span>
                         </div>
                         <span className="font-black text-white">
-                          {m.t2Runs !== null ? `${m.t2Runs}/${m.t2Wkts} (${m.t2Overs})` : 'TBA'}
+                          {m.t2Runs !== null ? `${m.t2Runs}/${m.t2Wkts} (${m.t2Overs})` : 'Upcoming'}
                         </span>
                       </div>
                     </div>
-                    <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs">
-                      <span className="text-[11px] text-slate-300 truncate">
-                        {m.winner ? `${teamMap[m.winner]?.name} won` : m.note || '15 Overs Day–Night'}
+                    <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs gap-2">
+                      <span className="text-[11px] text-emerald-300 font-bold truncate">
+                        {m.note || (m.winner ? `${teamMap[m.winner]?.name} won` : '15 Overs Day–Night')}
                       </span>
                       <button
                         onClick={() => setScorecardMatchId(m.id)}
                         className="px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-extrabold text-[11px] shrink-0"
                       >
-                        Scorecard →
+                        {m.status === 'completed' ? 'Full Scorecard →' : 'Match Info →'}
                       </button>
                     </div>
                   </div>
@@ -925,7 +1054,7 @@ export default function App() {
                             : 'bg-slate-700/60 text-slate-300'
                         }`}
                       >
-                        {tm.players.length > 0 ? t.squadLoaded : t.awaitingSheet}
+                        {tm.players.length > 0 ? `${tm.players.length} Players · ${t.squadLoaded}` : t.awaitingSheet}
                       </span>
                       {spend > 0 && <span className="font-black text-amber-400">{formatINR(spend)}</span>}
                     </div>
@@ -960,89 +1089,406 @@ export default function App() {
           </section>
         )}
 
-        {/* STATS & ARCHIVE VIEW */}
+        {/* IPL / CRICBUZZ STATS & CAREER CENTER VIEW */}
         {view === 'stats' && (
           <section className="space-y-6">
-            <div>
-              <h1 className="text-2xl font-black text-white">{t.statsTitle}</h1>
-              <p className="text-xs sm:text-sm text-slate-400 mt-1">{t.statsSub}</p>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h1 className="text-2xl font-black text-white">{t.statsTitle}</h1>
+                <p className="text-xs sm:text-sm text-slate-400 mt-1">{t.statsSub}</p>
+              </div>
+              {/* Scope Switch: Current Season vs All-Time Career */}
+              <div className="inline-flex rounded-xl bg-navy-900 border border-white/15 p-1 text-xs font-extrabold">
+                <button
+                  onClick={() => setStatsScope('current')}
+                  className={`px-3.5 py-1.5 rounded-lg transition ${
+                    statsScope === 'current' ? 'bg-amber-500 text-navy-950' : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {t.statsScopeCurrent}
+                </button>
+                <button
+                  onClick={() => setStatsScope('career')}
+                  className={`px-3.5 py-1.5 rounded-lg transition ${
+                    statsScope === 'career' ? 'bg-amber-500 text-navy-950' : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {t.statsScopeCareer}
+                </button>
+              </div>
             </div>
 
+            {/* Cap KPI Cards */}
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
               <div className="rounded-2xl bg-gradient-to-br from-orange-500/25 to-navy-900 border border-orange-400/40 p-4">
                 <div className="text-[11px] font-black uppercase text-orange-300">{t.orangeCap}</div>
-                <div className="text-xl font-black text-white mt-1">{leaderboards.topBat[0]}</div>
-                <div className="text-orange-300 font-extrabold mt-0.5">{leaderboards.topBat[1]} Runs</div>
+                <button
+                  onClick={() =>
+                    openPlayerByName(
+                      statsScope === 'current'
+                        ? leaderboards.topBat[0]
+                        : careerLeaderboards.runs[0]?.name || ''
+                    )
+                  }
+                  className="text-xl font-black text-white hover:text-orange-200 mt-1 text-left"
+                >
+                  {statsScope === 'current' ? leaderboards.topBat[0] : careerLeaderboards.runs[0]?.name}
+                </button>
+                <div className="text-orange-300 font-extrabold mt-0.5">
+                  {statsScope === 'current'
+                    ? `${leaderboards.topBat[1]} Runs (PPL 09)`
+                    : `${careerLeaderboards.runs[0]?.runs || 0} Career Runs`}
+                </div>
               </div>
               <div className="rounded-2xl bg-gradient-to-br from-purple-500/25 to-navy-900 border border-purple-400/40 p-4">
                 <div className="text-[11px] font-black uppercase text-purple-300">{t.purpleCap}</div>
-                <div className="text-xl font-black text-white mt-1">{leaderboards.topBowl[0]}</div>
-                <div className="text-purple-300 font-extrabold mt-0.5">{leaderboards.topBowl[1]} Wickets</div>
+                <button
+                  onClick={() =>
+                    openPlayerByName(
+                      statsScope === 'current'
+                        ? leaderboards.topBowl[0]
+                        : careerLeaderboards.wickets[0]?.name || ''
+                    )
+                  }
+                  className="text-xl font-black text-white hover:text-purple-200 mt-1 text-left"
+                >
+                  {statsScope === 'current' ? leaderboards.topBowl[0] : careerLeaderboards.wickets[0]?.name}
+                </button>
+                <div className="text-purple-300 font-extrabold mt-0.5">
+                  {statsScope === 'current'
+                    ? `${leaderboards.topBowl[1]} Wickets (PPL 09)`
+                    : `${careerLeaderboards.wickets[0]?.wickets || 0} Career Wickets`}
+                </div>
               </div>
               <div className="rounded-2xl bg-navy-900/90 border border-white/10 p-4">
                 <div className="text-[11px] font-black uppercase text-amber-300">{t.mostSixes}</div>
-                <div className="text-2xl font-black text-white mt-1">{leaderboards.totalSixes}</div>
-                <div className="text-slate-400">Tournament Sixes Logged</div>
+                <div className="text-2xl font-black text-white mt-1">
+                  {statsScope === 'current'
+                    ? leaderboards.totalSixes
+                    : careerLeaderboards.sixes[0]?.sixes || 0}
+                </div>
+                <div className="text-slate-400">
+                  {statsScope === 'current'
+                    ? 'PPL 09 Sixes Hit'
+                    : `${careerLeaderboards.sixes[0]?.name || ''} (Career Leader)`}
+                </div>
               </div>
               <div className="rounded-2xl bg-navy-900/90 border border-white/10 p-4">
                 <div className="text-[11px] font-black uppercase text-emerald-300">{t.mostFours}</div>
-                <div className="text-2xl font-black text-white mt-1">{leaderboards.totalFours}</div>
-                <div className="text-slate-400">Tournament Fours Logged</div>
-              </div>
-            </div>
-
-            <div className="grid lg:grid-cols-2 gap-5">
-              <div className="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
-                <h2 className="text-base font-black text-white">{t.teamSpendChart}</h2>
-                <div className="h-64 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={spendChartData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
-                      <XAxis dataKey="name" stroke="#94a3b8" fontSize={12} />
-                      <YAxis stroke="#94a3b8" fontSize={11} />
-                      <Tooltip
-                        contentStyle={{ backgroundColor: '#0F1B3D', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 12 }}
-                        formatter={(val) => formatINR(Number(val))}
-                      />
-                      <Bar dataKey="spend" fill="#F59E0B" radius={[8, 8, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
+                <div className="text-2xl font-black text-white mt-1">
+                  {statsScope === 'current'
+                    ? leaderboards.totalFours
+                    : careerLeaderboards.fours[0]?.fours || 0}
                 </div>
-              </div>
-
-              <div className="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
-                <h2 className="text-base font-black text-white">{t.topAuctionBuys}</h2>
-                <div className="space-y-2 text-xs max-h-64 overflow-y-auto pr-1">
-                  {topAuctionBuys.map((p, idx) => (
-                    <div key={`${p.name}-${p.team}`} className="flex items-center justify-between rounded-xl bg-navy-950/75 px-3 py-2 border border-white/5">
-                      <div>
-                        <span className="font-black text-amber-400 mr-2">#{idx + 1}</span>
-                        <span className="font-bold text-white">{p.name}</span>
-                        <span className="text-slate-400 ml-2">({p.team})</span>
-                      </div>
-                      <span className="font-black text-emerald-400">{formatINR(p.price)}</span>
-                    </div>
-                  ))}
+                <div className="text-slate-400">
+                  {statsScope === 'current'
+                    ? 'PPL 09 Fours Hit'
+                    : `${careerLeaderboards.fours[0]?.name || ''} (Career Leader)`}
                 </div>
               </div>
             </div>
 
-            {/* Multi-Season Archive */}
-            <div className="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
-              <h2 className="text-base font-black text-white">PPL Multi-Season Permanent Archive</h2>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                {ARCHIVE_SEASONS.map((s) => (
-                  <div key={s.id} className="rounded-xl bg-navy-950/75 border border-white/10 p-3.5 space-y-1">
-                    <div className="font-black text-amber-400">{s.label}</div>
-                    <div className="text-slate-300">{s.venue}</div>
-                    <div className="text-slate-400">
-                      {s.teams} Teams · {s.matches} Matches · <strong className="text-emerald-400">{s.status}</strong>
-                    </div>
+            {/* Category Tabs + Player Search */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-1.5 text-xs">
+                {(
+                  [
+                    { id: 'runs', label: 'Orange Cap · Runs' },
+                    { id: 'wickets', label: 'Purple Cap · Wickets' },
+                    { id: 'sixes', label: 'Most Sixes (6s)' },
+                    { id: 'fours', label: 'Most Fours (4s)' },
+                    { id: 'auction', label: 'Auction Analytics' },
+                  ] as const
+                ).map((cat) => (
+                  <button
+                    key={cat.id}
+                    onClick={() => setStatsCategory(cat.id)}
+                    className={`px-3.5 py-2 rounded-xl font-extrabold transition ${
+                      statsCategory === cat.id
+                        ? 'bg-amber-500 text-navy-950'
+                        : 'bg-white/10 text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+              {statsCategory !== 'auction' && (
+                <div className="relative w-full sm:w-72">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    value={playerStatsSearch}
+                    onChange={(e) => setPlayerStatsSearch(e.target.value)}
+                    placeholder={t.searchPlayerPlaceholder}
+                    className="w-full pl-9 pr-3 py-2 rounded-xl bg-navy-900 border border-white/15 text-xs text-white placeholder-slate-400"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Leaderboard Table OR Auction Charts */}
+            {statsCategory === 'auction' ? (
+              <div className="grid lg:grid-cols-2 gap-5">
+                <div className="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
+                  <h2 className="text-base font-black text-white">{t.teamSpendChart}</h2>
+                  <div className="h-64 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={spendChartData}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+                        <XAxis dataKey="name" stroke="#94a3b8" fontSize={12} />
+                        <YAxis stroke="#94a3b8" fontSize={11} />
+                        <Tooltip
+                          contentStyle={{ backgroundColor: '#0F1B3D', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 12 }}
+                          formatter={(val) => formatINR(Number(val))}
+                        />
+                        <Bar dataKey="spend" fill="#F59E0B" radius={[8, 8, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
                   </div>
+                </div>
+
+                <div className="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
+                  <h2 className="text-base font-black text-white">{t.topAuctionBuys}</h2>
+                  <div className="space-y-2 text-xs max-h-64 overflow-y-auto pr-1">
+                    {topAuctionBuys.map((p, idx) => (
+                      <div key={`${p.name}-${p.team}`} className="flex items-center justify-between rounded-xl bg-navy-950/75 px-3 py-2 border border-white/5">
+                        <div>
+                          <span className="font-black text-amber-400 mr-2">#{idx + 1}</span>
+                          <button
+                            onClick={() => openPlayerByName(p.name)}
+                            className="font-bold text-white hover:text-amber-300 underline decoration-white/20"
+                          >
+                            {p.name}
+                          </button>
+                          <span className="text-slate-400 ml-2">({p.team})</span>
+                        </div>
+                        <span className="font-black text-emerald-400">{formatINR(p.price)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : statsScope === 'current' ? (
+              /* PPL 09 CURRENT SEASON LEADERBOARD TABLE */
+              <div className="glass-card rounded-2xl border border-white/10 overflow-hidden">
+                <div className="overflow-x-auto">
+                  {statsCategory === 'wickets' ? (
+                    <table className="w-full text-xs">
+                      <thead className="bg-navy-900/90 text-slate-400 uppercase text-[10px] border-b border-white/10">
+                        <tr>
+                          <th className="py-2.5 px-3 text-left">#</th>
+                          <th className="py-2.5 px-3 text-left">Bowler</th>
+                          <th className="py-2.5 px-2 text-right">Inn</th>
+                          <th className="py-2.5 px-2 text-right">Overs</th>
+                          <th className="py-2.5 px-2 text-right">Runs</th>
+                          <th className="py-2.5 px-2 text-right">Wkts</th>
+                          <th className="py-2.5 px-2 text-right">Best</th>
+                          <th className="py-2.5 px-3 text-right">Econ</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {filteredCurrentBowlers.map((bw, idx) => (
+                          <tr key={`${bw.name}-${idx}`} className="hover:bg-white/5">
+                            <td className="py-2.5 px-3 font-black text-amber-400">{idx + 1}</td>
+                            <td className="py-2.5 px-3">
+                              <button
+                                onClick={() => openPlayerByName(bw.name)}
+                                className="font-bold text-white hover:text-amber-300 underline decoration-white/20 text-left"
+                              >
+                                {bw.name}
+                              </button>
+                              <div className="text-[10px] text-slate-400">{bw.team}</div>
+                            </td>
+                            <td className="py-2.5 px-2 text-right text-slate-300">{bw.innings}</td>
+                            <td className="py-2.5 px-2 text-right text-slate-300">{bw.overs}</td>
+                            <td className="py-2.5 px-2 text-right text-slate-300">{bw.runs}</td>
+                            <td className="py-2.5 px-2 text-right font-black text-purple-300">{bw.wickets}</td>
+                            <td className="py-2.5 px-2 text-right text-emerald-300 font-bold">{bw.best}</td>
+                            <td className="py-2.5 px-3 text-right font-mono text-slate-300">{bw.econ.toFixed(2)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <table className="w-full text-xs">
+                      <thead className="bg-navy-900/90 text-slate-400 uppercase text-[10px] border-b border-white/10">
+                        <tr>
+                          <th className="py-2.5 px-3 text-left">#</th>
+                          <th className="py-2.5 px-3 text-left">Batter</th>
+                          <th className="py-2.5 px-2 text-right">Inn</th>
+                          <th className="py-2.5 px-2 text-right">Runs</th>
+                          <th className="py-2.5 px-2 text-right">HS</th>
+                          <th className="py-2.5 px-2 text-right">4s</th>
+                          <th className="py-2.5 px-2 text-right">6s</th>
+                          <th className="py-2.5 px-3 text-right">SR</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {filteredCurrentBatters.map((b, idx) => (
+                          <tr key={`${b.name}-${idx}`} className="hover:bg-white/5">
+                            <td className="py-2.5 px-3 font-black text-amber-400">{idx + 1}</td>
+                            <td className="py-2.5 px-3">
+                              <button
+                                onClick={() => openPlayerByName(b.name)}
+                                className="font-bold text-white hover:text-amber-300 underline decoration-white/20 text-left"
+                              >
+                                {b.name}
+                              </button>
+                              <div className="text-[10px] text-slate-400">{b.team}</div>
+                            </td>
+                            <td className="py-2.5 px-2 text-right text-slate-300">{b.innings}</td>
+                            <td className="py-2.5 px-2 text-right font-black text-orange-300">{b.runs}</td>
+                            <td className="py-2.5 px-2 text-right text-slate-200">{b.hs}</td>
+                            <td className="py-2.5 px-2 text-right text-emerald-400 font-bold">{b.fours}</td>
+                            <td className="py-2.5 px-2 text-right text-amber-400 font-bold">{b.sixes}</td>
+                            <td className="py-2.5 px-3 text-right font-mono text-slate-300">{b.sr.toFixed(1)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </div>
+            ) : (
+              /* ALL-TIME CAREER LEADERBOARD TABLE (SEASONS 02–09) */
+              <div className="glass-card rounded-2xl border border-white/10 overflow-hidden">
+                <div className="overflow-x-auto">
+                  {statsCategory === 'wickets' ? (
+                    <table className="w-full text-xs">
+                      <thead className="bg-navy-900/90 text-slate-400 uppercase text-[10px] border-b border-white/10">
+                        <tr>
+                          <th className="py-2.5 px-3 text-left">#</th>
+                          <th className="py-2.5 px-3 text-left">Player</th>
+                          <th className="py-2.5 px-2 text-right">Seasons</th>
+                          <th className="py-2.5 px-2 text-right">Overs</th>
+                          <th className="py-2.5 px-2 text-right">Runs</th>
+                          <th className="py-2.5 px-2 text-right">Wkts</th>
+                          <th className="py-2.5 px-2 text-right">Best</th>
+                          <th className="py-2.5 px-3 text-right">Econ</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {careerLeaderboards.wickets.map((p, idx) => (
+                          <tr key={p.id} className="hover:bg-white/5">
+                            <td className="py-2.5 px-3 font-black text-amber-400">{idx + 1}</td>
+                            <td className="py-2.5 px-3">
+                              <button
+                                onClick={() => setSelectedPlayerProfile(p)}
+                                className="font-bold text-white hover:text-amber-300 underline decoration-white/20 text-left"
+                              >
+                                {p.name}
+                              </button>
+                              <div className="text-[10px] text-slate-400 truncate max-w-[200px]">
+                                {p.teams.join(', ')}
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-2 text-right text-slate-300">{p.seasons.length}</td>
+                            <td className="py-2.5 px-2 text-right text-slate-300">{p.overs}</td>
+                            <td className="py-2.5 px-2 text-right text-slate-300">{p.runsConceded}</td>
+                            <td className="py-2.5 px-2 text-right font-black text-purple-300">{p.wickets}</td>
+                            <td className="py-2.5 px-2 text-right text-emerald-300 font-bold">{p.bestBowling}</td>
+                            <td className="py-2.5 px-3 text-right font-mono text-slate-300">{p.econ.toFixed(2)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <table className="w-full text-xs">
+                      <thead className="bg-navy-900/90 text-slate-400 uppercase text-[10px] border-b border-white/10">
+                        <tr>
+                          <th className="py-2.5 px-3 text-left">#</th>
+                          <th className="py-2.5 px-3 text-left">Player</th>
+                          <th className="py-2.5 px-2 text-right">Inn</th>
+                          <th className="py-2.5 px-2 text-right">Runs</th>
+                          <th className="py-2.5 px-2 text-right">HS</th>
+                          <th className="py-2.5 px-2 text-right">Avg</th>
+                          <th className="py-2.5 px-2 text-right">4s/6s</th>
+                          <th className="py-2.5 px-3 text-right">SR</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {(statsCategory === 'sixes'
+                          ? careerLeaderboards.sixes
+                          : statsCategory === 'fours'
+                          ? careerLeaderboards.fours
+                          : careerLeaderboards.runs
+                        ).map((p, idx) => (
+                          <tr key={p.id} className="hover:bg-white/5">
+                            <td className="py-2.5 px-3 font-black text-amber-400">{idx + 1}</td>
+                            <td className="py-2.5 px-3">
+                              <button
+                                onClick={() => setSelectedPlayerProfile(p)}
+                                className="font-bold text-white hover:text-amber-300 underline decoration-white/20 text-left"
+                              >
+                                {p.name}
+                              </button>
+                              <div className="text-[10px] text-slate-400 truncate max-w-[200px]">
+                                {p.teams.join(', ')}
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-2 text-right text-slate-300">{p.innings}</td>
+                            <td className="py-2.5 px-2 text-right font-black text-orange-300">{p.runs}</td>
+                            <td className="py-2.5 px-2 text-right text-slate-200">{p.hs}</td>
+                            <td className="py-2.5 px-2 text-right text-slate-300">{p.avg.toFixed(1)}</td>
+                            <td className="py-2.5 px-2 text-right text-slate-300">
+                              <span className="text-emerald-400 font-bold">{p.fours}</span>/
+                              <span className="text-amber-400 font-bold">{p.sixes}</span>
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-mono text-slate-300">{p.sr.toFixed(1)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Quick Jump to Previous Tournaments */}
+            <div className="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-black text-white">Explore Previous PPL Seasons (02–08)</h2>
+                <button
+                  onClick={() => {
+                    setView('history');
+                    setSelectedPastSeasonId(null);
+                  }}
+                  className="text-xs font-extrabold text-amber-400 hover:underline"
+                >
+                  Open Full Archive →
+                </button>
+              </div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                {PAST_TOURNAMENTS.slice(0, 4).map((s) => (
+                  <button
+                    key={s.id}
+                    onClick={() => {
+                      setSelectedPastSeasonId(s.id);
+                      setView('history');
+                    }}
+                    className="text-left rounded-xl bg-navy-950/75 border border-white/10 hover:border-amber-400/50 p-3.5 space-y-1 transition"
+                  >
+                    <div className="font-black text-amber-400">{s.shortLabel}</div>
+                    <div className="text-white font-bold truncate">{s.name}</div>
+                    <div className="text-slate-400">
+                      {s.city} · {s.totalTeams} Teams · {s.totalMatches} Matches
+                    </div>
+                  </button>
                 ))}
               </div>
             </div>
           </section>
+        )}
+
+        {/* PREVIOUS TOURNAMENTS / SEASONS VIEW */}
+        {view === 'history' && (
+          <PastTournamentsView
+            lang={lang}
+            selectedSeasonId={selectedPastSeasonId}
+            onSelectSeason={setSelectedPastSeasonId}
+            onOpenPastScorecard={(match, seasonLabel) => setActivePastScorecard({ match, seasonLabel })}
+            onSelectPlayer={openPlayerByName}
+          />
         )}
 
         {/* GAUSHALA SEVA VIEW */}
@@ -1406,12 +1852,15 @@ export default function App() {
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-navy-950/95 backdrop-blur-md border-t border-white/10 px-1 py-1.5 grid grid-cols-7 gap-0.5">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-navy-950/95 backdrop-blur-md border-t border-white/10 px-1 py-1.5 flex overflow-x-auto gap-0.5">
         {navItems.map((item) => (
           <button
             key={item.id}
-            onClick={() => setView(item.id)}
-            className={`flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-bold ${
+            onClick={() => {
+              setView(item.id);
+              if (item.id === 'history') setSelectedPastSeasonId(null);
+            }}
+            className={`flex-1 min-w-[54px] flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-bold ${
               view === item.id ? 'text-amber-400 bg-white/5' : 'text-slate-400'
             }`}
           >
@@ -1421,13 +1870,33 @@ export default function App() {
         ))}
       </nav>
 
-      {/* NATIVE SCORECARD & BALL-BY-BALL MODAL (Zero CricHeroes Links) */}
+      {/* NATIVE SCORECARD MODAL (PPL 09 Current Match) */}
       {activeScorecardMatch && teamMap[activeScorecardMatch.team1] && teamMap[activeScorecardMatch.team2] && (
         <ScorecardModal
           match={activeScorecardMatch}
           team1={teamMap[activeScorecardMatch.team1]}
           team2={teamMap[activeScorecardMatch.team2]}
+          seasonLabel="PPL 09 (2026)"
+          onSelectPlayer={openPlayerByName}
           onClose={() => setScorecardMatchId(null)}
+        />
+      )}
+
+      {/* NATIVE SCORECARD MODAL (Historical Past Tournament Match) */}
+      {activePastScorecard && (
+        <ScorecardModal
+          pastMatch={activePastScorecard.match}
+          seasonLabel={activePastScorecard.seasonLabel}
+          onSelectPlayer={openPlayerByName}
+          onClose={() => setActivePastScorecard(null)}
+        />
+      )}
+
+      {/* IPL-STYLE CAREER PLAYER PROFILE MODAL */}
+      {selectedPlayerProfile && (
+        <PlayerProfileModal
+          player={selectedPlayerProfile}
+          onClose={() => setSelectedPlayerProfile(null)}
         />
       )}
 
@@ -1452,19 +1921,24 @@ export default function App() {
             {selectedTeam.players.length > 0 ? (
               <div className="space-y-1.5 text-xs">
                 {selectedTeam.players.map((p, idx) => (
-                  <div key={p.name} className="flex items-center justify-between rounded-xl bg-navy-950/75 px-3 py-2 border border-white/5">
+                  <div key={`${p.name}-${idx}`} className="flex items-center justify-between rounded-xl bg-navy-950/75 px-3 py-2 border border-white/5">
                     <div>
                       <span className="text-slate-400 mr-2">{idx + 1}.</span>
-                      <span className="font-bold text-white">{p.name}</span>
+                      <button
+                        onClick={() => openPlayerByName(p.name)}
+                        className="font-bold text-white hover:text-amber-300 underline decoration-white/20"
+                      >
+                        {p.name}
+                      </button>
                       <span className="text-slate-400 ml-2">· {p.role}</span>
                     </div>
-                    <span className="font-black text-amber-400">{p.price > 0 ? formatINR(p.price) : 'Icon'}</span>
+                    <span className="font-black text-amber-400">{p.price > 0 ? formatINR(p.price) : 'Verified'}</span>
                   </div>
                 ))}
               </div>
             ) : (
               <div className="rounded-xl bg-navy-950/75 p-4 text-xs text-slate-300">
-                Team verified for PPL 09. Full 13-player roster will appear once the remaining auction sheet is added.
+                Team verified for PPL 09.
               </div>
             )}
           </div>

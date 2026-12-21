@@ -1,5 +1,5 @@
 export type Lang = 'en' | 'gu';
-export type ViewId = 'home' | 'matches' | 'standings' | 'teams' | 'stats' | 'seva' | 'committee';
+export type ViewId = 'home' | 'matches' | 'standings' | 'teams' | 'stats' | 'history' | 'seva' | 'committee';
 export type GroupCode = 'A' | 'B' | 'C' | 'D';
 
 export interface Player {
@@ -72,14 +72,128 @@ export interface Match {
   winner: string | null;
   fours: number;
   sixes: number;
-  topBatter?: { name: string; runs: number; balls: number };
-  topBowler?: { name: string; wkts: number; runs: number };
+  topBatter?: { name: string; runs: number; balls: number } | null;
+  topBowler?: { name: string; wkts: number; runs: number } | null;
+  playerOfTheMatch?: string | null;
   note?: string;
+  innings1Extras?: string;
+  innings2Extras?: string;
+  innings1Fow?: string[];
+  innings2Fow?: string[];
   innings1Batting?: BattingLine[];
   innings1Bowling?: BowlingLine[];
   innings2Batting?: BattingLine[];
   innings2Bowling?: BowlingLine[];
   ballByBall?: BallEvent[];
+}
+
+export interface PastMatch {
+  id: string;
+  no: number;
+  stage: string;
+  date: string;
+  ground: string;
+  team1: string;
+  team2: string;
+  t1Score: string;
+  t2Score: string;
+  t1Runs: number | null;
+  t1Wkts: number | null;
+  t1Overs: number | null;
+  t2Runs: number | null;
+  t2Wkts: number | null;
+  t2Overs: number | null;
+  winner: string | null;
+  result: string;
+  fours: number;
+  sixes: number;
+  topBatter?: { name: string; runs: number; balls: number } | null;
+  topBowler?: { name: string; wkts: number; runs: number } | null;
+  playerOfTheMatch?: string | null;
+  innings1Extras?: string;
+  innings2Extras?: string;
+  innings1Fow?: string[];
+  innings2Fow?: string[];
+  innings1Batting?: BattingLine[];
+  innings1Bowling?: BowlingLine[];
+  innings2Batting?: BattingLine[];
+  innings2Bowling?: BowlingLine[];
+  ballByBall?: BallEvent[];
+}
+
+export interface PastSeasonBatter {
+  name: string;
+  team: string;
+  runs: number;
+  balls: number;
+  fours: number;
+  sixes: number;
+  innings: number;
+}
+
+export interface PastSeasonBowler {
+  name: string;
+  team: string;
+  wickets: number;
+  runs: number;
+  overs: string;
+  econ: number;
+}
+
+export interface PastTournament {
+  id: string;
+  seasonNumber: number;
+  name: string;
+  shortLabel: string;
+  year: string;
+  city: string;
+  dates: string;
+  totalTeams: number;
+  totalMatches: number;
+  views: number;
+  champion: string | null;
+  runnerUp: string | null;
+  totalFours: number;
+  totalSixes: number;
+  teams: string[];
+  matches: PastMatch[];
+  topBatters: PastSeasonBatter[];
+  topBowlers: PastSeasonBowler[];
+}
+
+export interface PlayerSeasonBreakdown {
+  season: number;
+  label: string;
+  team: string;
+  runs: number;
+  balls: number;
+  fours: number;
+  sixes: number;
+  wickets: number;
+  runsConceded: number;
+}
+
+export interface PlayerCareerStat {
+  id: string;
+  name: string;
+  teams: string[];
+  seasons: number[];
+  matches: number;
+  innings: number;
+  runs: number;
+  balls: number;
+  hs: number;
+  avg: number;
+  sr: number;
+  fifties: number;
+  fours: number;
+  sixes: number;
+  overs: string;
+  runsConceded: number;
+  wickets: number;
+  econ: number;
+  bestBowling: string;
+  bySeason: PlayerSeasonBreakdown[];
 }
 
 export type PledgeTargetType = 'player' | 'team' | 'match' | 'tournament';
