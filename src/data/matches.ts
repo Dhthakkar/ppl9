@@ -21,7 +21,7 @@ export const INITIAL_MATCHES: Match[] = [
 
 export const ARCHIVE_SEASONS = [
   { id: 's9', label: 'Season 9 · Dec 2026 (Ahmedabad)', venue: "Eve's Garden, Ahmedabad", teams: 16, matches: 23, status: 'Ongoing Live' },
-  { id: 's5', label: 'Season 5 · PPL 5 (CricHeroes Archive)', venue: 'Gujarat', teams: 16, matches: 23, status: 'Archived' },
+  { id: 's5', label: 'Season 5 · PPL 5 (Historical Archive)', venue: 'Gujarat', teams: 16, matches: 23, status: 'Archived' },
   { id: 's4', label: 'Season 4 · Dec 2021 – Jan 2022 (Ahmedabad)', venue: 'Ahmedabad · 43,477 Views', teams: 16, matches: 21, status: 'Archived' },
   { id: 's3', label: 'Season 3 · Sunrise Cricket Ground (Ahmedabad)', venue: 'Sunrise Cricket Ground, Ahmedabad', teams: 12, matches: 19, status: 'Archived' }
 ];

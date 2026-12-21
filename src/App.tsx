@@ -29,37 +29,54 @@ import {
   Megaphone,
   Award,
   CheckCircle2,
-  Database,
+  Phone,
+  Stethoscope,
 } from 'lucide-react';
-import { GroupCode, Lang, Match, Pledge, Team, UserSession, ViewId } from './types';
+import {
+  DonationUpload,
+  GroupCode,
+  Lang,
+  Match,
+  Pledge,
+  PledgeTargetType,
+  Team,
+  UserSession,
+  ViewId,
+} from './types';
 import { I18N } from './i18n/translations';
 import { INITIAL_TEAMS, VETERANS_50_PLUS } from './data/teams';
 import { ARCHIVE_SEASONS, INITIAL_MATCHES } from './data/matches';
 import { INITIAL_PLEDGES } from './data/pledges';
 import {
+  COMMITTEE_MEMBERS,
+  DEFAULT_SEVA_EVENTS,
+  GAUSHALA_FACTS,
+  OFFICIAL_MATCH_DAYS,
+} from './data/committee';
+import {
   computeLeaderboards,
-  computeSevaTotal,
   computeStandings,
   formatINR,
 } from './services/cricketEngine';
-import { isSupabaseConfigured } from './services/supabaseClient';
 import { TeamShield } from './components/TeamShield';
 import { VenueMap } from './components/VenueMap';
 import { ScorecardModal } from './components/ScorecardModal';
+import { AdminDonationModal } from './components/AdminDonationModal';
 
 const STORAGE_KEYS = {
   lang: 'ppl09_lang',
-  matches: 'ppl09_matches_v2',
-  pledges: 'ppl09_pledges_v2',
-  teams: 'ppl09_teams_v2',
-  user: 'ppl09_user_v2',
+  matches: 'ppl09_matches_v3',
+  pledges: 'ppl09_pledges_v3',
+  customEvents: 'ppl09_custom_events_v1',
+  donationUploads: 'ppl09_donation_uploads_v1',
+  teams: 'ppl09_teams_v3',
+  user: 'ppl09_user_v3',
 };
 
 const YOUTUBE_CHANNEL_URL = 'https://www.youtube.com/@SKY_CRICKET_LIVE';
 const YOUTUBE_PLAYLIST_URL = 'https://www.youtube.com/playlist?list=PLNBTOFCP4qW4';
 const INSTAGRAM_URL = 'https://www.instagram.com/ppl_season_9/';
-const CRICHEROES_GROUND_URL = "https://cricheroes.com/cricket-ground-detail/753800/ahmedabad/eve's-garden";
-const GAUSHALA_URL = 'https://jalaramgauseva.com/';
+const DEVELOPER_GITHUB_URL = 'https://github.com/Dhthakkar';
 
 function loadState<T>(key: string, fallback: T): T {
   try {
@@ -73,9 +90,15 @@ function loadState<T>(key: string, fallback: T): T {
 export default function App() {
   const [lang, setLang] = useState<Lang>(() => loadState<Lang>(STORAGE_KEYS.lang, 'en'));
   const [view, setView] = useState<ViewId>('home');
-  const [teams, setTeams] = useState<Team[]>(() => loadState<Team[]>(STORAGE_KEYS.teams, INITIAL_TEAMS));
-  const [matches, setMatches] = useState<Match[]>(() => loadState<Match[]>(STORAGE_KEYS.matches, INITIAL_MATCHES));
+  const [teams] = useState<Team[]>(() => loadState<Team[]>(STORAGE_KEYS.teams, INITIAL_TEAMS));
+  const [matches] = useState<Match[]>(() => loadState<Match[]>(STORAGE_KEYS.matches, INITIAL_MATCHES));
   const [pledges, setPledges] = useState<Pledge[]>(() => loadState<Pledge[]>(STORAGE_KEYS.pledges, INITIAL_PLEDGES));
+  const [customEvents, setCustomEvents] = useState<string[]>(() =>
+    loadState<string[]>(STORAGE_KEYS.customEvents, [])
+  );
+  const [donationUploads, setDonationUploads] = useState<DonationUpload[]>(() =>
+    loadState<DonationUpload[]>(STORAGE_KEYS.donationUploads, [])
+  );
   const [user, setUser] = useState<UserSession>(() =>
     loadState<UserSession>(STORAGE_KEYS.user, { mode: 'guest', name: 'Guest', contact: '' })
   );
@@ -89,8 +112,6 @@ export default function App() {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [adminUnlocked, setAdminUnlocked] = useState(false);
-  const [adminPinInput, setAdminPinInput] = useState('');
-  const [adminEditMatchId, setAdminEditMatchId] = useState<string>('M4');
   const [sharePledge, setSharePledge] = useState<Pledge | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -104,9 +125,10 @@ export default function App() {
   // Pledge form
   const [donorName, setDonorName] = useState('');
   const [donorRelation, setDonorRelation] = useState('');
-  const [targetType, setTargetType] = useState<'player' | 'team' | 'match'>('player');
+  const [targetType, setTargetType] = useState<PledgeTargetType>('player');
   const [targetName, setTargetName] = useState('Parth Tanna (Gaumata XI)');
-  const [triggerEvent, setTriggerEvent] = useState('Every Boundary (4)');
+  const [triggerEvent, setTriggerEvent] = useState(DEFAULT_SEVA_EVENTS[0]);
+  const [customEventInput, setCustomEventInput] = useState('');
   const [pledgeAmount, setPledgeAmount] = useState('501');
 
   const t = I18N[lang];
@@ -117,16 +139,16 @@ export default function App() {
   }, [lang]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.matches, JSON.stringify(matches));
-  }, [matches]);
-
-  useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.pledges, JSON.stringify(pledges));
   }, [pledges]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.teams, JSON.stringify(teams));
-  }, [teams]);
+    localStorage.setItem(STORAGE_KEYS.customEvents, JSON.stringify(customEvents));
+  }, [customEvents]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.donationUploads, JSON.stringify(donationUploads));
+  }, [donationUploads]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(user));
@@ -137,6 +159,14 @@ export default function App() {
     setTimeout(() => setToast(null), 3200);
   };
 
+  const allSevaEvents = useMemo(() => {
+    const merged = [...DEFAULT_SEVA_EVENTS];
+    customEvents.forEach((ev) => {
+      if (!merged.includes(ev)) merged.push(ev);
+    });
+    return merged;
+  }, [customEvents]);
+
   const teamMap = useMemo(() => {
     const map: Record<string, Team> = {};
     teams.forEach((tm) => {
@@ -146,8 +176,20 @@ export default function App() {
   }, [teams]);
 
   const standings = useMemo(() => computeStandings(teams, matches), [teams, matches]);
-  const sevaTotal = useMemo(() => computeSevaTotal(pledges), [pledges]);
   const leaderboards = useMemo(() => computeLeaderboards(matches), [matches]);
+
+  // Show real verified total only when real (non-sample) community pledges or Committee uploads exist; otherwise show ₹XX,XXX
+  const verifiedSevaTotal = useMemo(() => {
+    const livePledgeSum = pledges
+      .filter((p) => !p.isSample)
+      .reduce((sum, p) => sum + Number(p.amount) * Number(p.hits), 0);
+    const uploadedSum = donationUploads.reduce((sum, u) => sum + Number(u.amount || 0), 0);
+    return livePledgeSum + uploadedSum;
+  }, [pledges, donationUploads]);
+
+  const hasVerifiedSevaTotal = verifiedSevaTotal > 0;
+  const displaySevaAmount = hasVerifiedSevaTotal ? formatINR(verifiedSevaTotal) : '₹XX,XXX';
+  const displayGaumataDays = hasVerifiedSevaTotal ? String(Math.floor(verifiedSevaTotal / 50)) : 'XX';
 
   const allPlayerOptions = useMemo(() => {
     const list: string[] = [];
@@ -202,16 +244,38 @@ export default function App() {
     [matches, scorecardMatchId]
   );
 
+  const handleSaveCustomEvent = () => {
+    const clean = customEventInput.trim();
+    if (!clean) return;
+    if (!allSevaEvents.includes(clean)) {
+      setCustomEvents((prev) => [...prev, clean]);
+    }
+    setTriggerEvent(clean);
+    setCustomEventInput('');
+    showToast(
+      lang === 'gu'
+        ? `કસ્ટમ ઘટના "${clean}" કાયમ માટે સેવ થઈ!`
+        : `Custom event "${clean}" saved for future use!`
+    );
+  };
+
   const handleAnnouncePledge = (e: React.FormEvent) => {
     e.preventDefault();
     const amountNum = Math.max(51, Number(pledgeAmount) || 0);
     const cleanDonor = donorName.trim() || (user.mode !== 'guest' ? user.name : 'Parkar Well-Wisher');
+    const resolvedTarget =
+      targetType === 'match'
+        ? 'Any PPL 09 Match'
+        : targetType === 'tournament'
+        ? 'Entire PPL 09 Tournament'
+        : targetName;
+
     const newPledge: Pledge = {
       id: `P-${Date.now()}`,
       donor: cleanDonor,
       relation: donorRelation.trim() || 'Ahmedabad',
       targetType,
-      targetName: targetType === 'match' ? 'Any PPL 09 Match' : targetName,
+      targetName: resolvedTarget,
       trigger: triggerEvent,
       amount: amountNum,
       hits: 1,
@@ -238,7 +302,7 @@ export default function App() {
     if (!otpSent) {
       if (!authContact.trim()) return;
       setOtpSent(true);
-      showToast(lang === 'gu' ? 'ડેમો OTP મોકલાયો: 123456' : 'Demo OTP sent: 123456 (configure Supabase for live SMS/Email)');
+      showToast(lang === 'gu' ? 'ડેમો OTP મોકલાયો: 123456' : 'Demo OTP sent: 123456');
       return;
     }
     if (otpCode.trim().length < 4) return;
@@ -253,56 +317,13 @@ export default function App() {
     showToast(lang === 'gu' ? 'સફળતાપૂર્વક લોગિન થયું!' : 'Signed in successfully!');
   };
 
-  const handleAdminUnlock = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (adminPinInput.trim() === '2026') {
+  const handleAdminUnlock = (pin: string) => {
+    if (pin.trim() === '2026') {
       setAdminUnlocked(true);
-      showToast('Committee Admin unlocked (demo PIN 2026)');
+      showToast('Committee Donation Uploader unlocked');
     } else {
       showToast('Invalid PIN. Demo Committee PIN is 2026.');
     }
-  };
-
-  const handleAdminScoreSave = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    const status = fd.get('status') as Match['status'];
-    const t1Runs = fd.get('t1Runs') ? Number(fd.get('t1Runs')) : null;
-    const t1Wkts = fd.get('t1Wkts') ? Number(fd.get('t1Wkts')) : null;
-    const t1Overs = fd.get('t1Overs') ? Number(fd.get('t1Overs')) : null;
-    const t2Runs = fd.get('t2Runs') ? Number(fd.get('t2Runs')) : null;
-    const t2Wkts = fd.get('t2Wkts') ? Number(fd.get('t2Wkts')) : null;
-    const t2Overs = fd.get('t2Overs') ? Number(fd.get('t2Overs')) : null;
-    const winnerVal = (fd.get('winner') as string) || null;
-    const fours = Number(fd.get('fours') || 0);
-    const sixes = Number(fd.get('sixes') || 0);
-
-    setMatches((prev) =>
-      prev.map((m) =>
-        m.id === adminEditMatchId
-          ? {
-              ...m,
-              status,
-              t1Runs,
-              t1Wkts,
-              t1Overs,
-              t2Runs,
-              t2Wkts,
-              t2Overs,
-              winner: winnerVal || null,
-              fours,
-              sixes,
-            }
-          : m
-      )
-    );
-    showToast('Match scorecard saved! Points table & NRR recalculated automatically.');
-  };
-
-  const openAdminForMatch = (matchId: string) => {
-    setScorecardMatchId(null);
-    setAdminEditMatchId(matchId);
-    setShowAdminModal(true);
   };
 
   const copyShareText = (p: Pledge) => {
@@ -322,8 +343,6 @@ export default function App() {
     { id: 'committee', label: t.navCommittee, icon: <Shield className="w-4 h-4" /> },
   ];
 
-  const editMatchObj = matches.find((m) => m.id === adminEditMatchId) || matches[0];
-
   return (
     <div className="min-h-screen bg-navy-950 text-slate-100 pb-20 md:pb-10">
       {/* Top Gaushala Seva Ticker */}
@@ -334,7 +353,7 @@ export default function App() {
               <Heart className="w-3 h-3 fill-amber-400" /> {t.tickerBadge}
             </span>
             <span>
-              Shree Jalaram Gaushala, Bhabhar: <strong>{formatINR(sevaTotal)}</strong> ({Math.floor(sevaTotal / 50)} {t.gaumataDays})
+              Shree Jalaram Gaushala, Bhabhar: <strong>{displaySevaAmount}</strong> · 14,000+ Cows & 24/7 ICU Hospital
             </span>
           </div>
           <div className="hidden sm:flex items-center gap-3 text-[11px]">
@@ -465,64 +484,43 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Live Gaushala Counter Card */}
+                {/* Shree Jalaram Gaushala Verified Card (no static dummy ₹ total, no Local Edge Cache) */}
                 <div className="lg:col-span-5 glass-card rounded-2xl p-5 border border-amber-400/35 space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
                       {t.heroSevaLabel}
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">
-                      LIVE
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black shrink-0">
+                      SINCE 1980
                     </span>
                   </div>
-                  <div className="text-4xl font-black text-white">{formatINR(sevaTotal)}</div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <div className="text-4xl font-black text-white">{displaySevaAmount}</div>
+                    <span className="text-[11px] text-slate-300 font-bold">
+                      {hasVerifiedSevaTotal ? 'Verified Live Seva' : 'PPL 09 Seva Counter'}
+                    </span>
+                  </div>
                   <div className="grid grid-cols-2 gap-2.5 text-xs">
                     <div className="rounded-xl bg-navy-950/70 p-3 border border-white/10">
-                      <div className="text-lg font-black text-amber-400">{Math.floor(sevaTotal / 50)}</div>
-                      <div className="text-slate-300">{t.gaumataDays}</div>
+                      <div className="text-lg font-black text-amber-400">14,000+</div>
+                      <div className="text-slate-300">Cows, Bulls & Calves</div>
                     </div>
                     <div className="rounded-xl bg-navy-950/70 p-3 border border-white/10">
-                      <div className="text-lg font-black text-emerald-400">{pledges.length}</div>
-                      <div className="text-slate-300">{t.pledgesActive}</div>
+                      <div className="text-lg font-black text-emerald-400">22+</div>
+                      <div className="text-slate-300">24/7 Rescue Ambulances</div>
                     </div>
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-slate-300 pt-1">
                     <span>{t.rescueLine}</span>
-                    <span className="inline-flex items-center gap-1 text-amber-300 font-bold">
-                      <Database className="w-3 h-3" />
-                      {isSupabaseConfigured ? 'Supabase Live' : 'Local Edge Cache'}
-                    </span>
+                    <button onClick={() => setView('seva')} className="text-amber-300 font-extrabold hover:underline">
+                      Explore Seva →
+                    </button>
                   </div>
                 </div>
               </div>
             </section>
 
-            {/* Sponsor & Future Ad Strip */}
-            <section className="glass-card rounded-2xl p-4 border border-white/10">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                  {t.sponsorStripTitle}
-                </span>
-                <button onClick={() => setView('committee')} className="text-xs font-extrabold text-amber-400 hover:underline">
-                  {t.sponsorBecome} →
-                </button>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                {[
-                  { title: 'Title Sponsor Slot', sub: 'Header + Jersey + Live Overlay' },
-                  { title: 'Powered By Partner', sub: 'Scorecard & Points Table Banner' },
-                  { title: 'Gaushala Seva Partner', sub: 'Matched Boundary Contributions' },
-                  { title: 'Local Business Ad Slot', sub: t.adSlotLabel },
-                ].map((slot) => (
-                  <div key={slot.title} className="rounded-xl bg-navy-950/70 border border-dashed border-amber-400/30 p-3">
-                    <div className="font-black text-amber-300">{slot.title}</div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">{slot.sub}</div>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {/* Broadcast Theater */}
+            {/* Broadcast Theater & Match Center */}
             <section className="grid lg:grid-cols-12 gap-5">
               <div className="lg:col-span-7 glass-card rounded-2xl p-5 border border-white/10 space-y-4">
                 <div className="flex items-center justify-between gap-2">
@@ -553,7 +551,7 @@ export default function App() {
                       SKY CRICKET LIVE · Official PPL Season 9 Playlist
                     </div>
                     <div className="text-xs text-slate-300 mt-1">
-                      Opening Ceremony · Match 1 · Match 2 · Match 3 · Live Day–Night Coverage
+                      Opening Ceremony · League Matches · Knockouts · Live Day–Night Coverage
                     </div>
                   </div>
                 </div>
@@ -576,15 +574,13 @@ export default function App() {
                     <span>{t.openInsta}</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
-                  <a
-                    href={CRICHEROES_GROUND_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <button
+                    onClick={() => setView('committee')}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold"
                   >
-                    <span>{t.openCricHeroes}</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
+                    <MapPin className="w-3.5 h-3.5" />
+                    <span>{t.openVenueMap}</span>
+                  </button>
                 </div>
               </div>
 
@@ -677,6 +673,32 @@ export default function App() {
                 </div>
               </div>
             </section>
+
+            {/* Subtle Developer Credit (Quiet, Non-Promotional) */}
+            <footer className="rounded-2xl bg-navy-900/50 border border-white/10 px-5 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-slate-400">
+              <div>
+                <span className="font-bold text-slate-200">{t.devCreditTitle}</span>
+                <span className="mx-2 text-slate-600">·</span>
+                <span>{t.devCreditBio}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                <a
+                  href={DEVELOPER_GITHUB_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-slate-300 hover:text-amber-300 transition"
+                >
+                  github.com/Dhthakkar
+                </a>
+                <span className="text-slate-600">·</span>
+                <a
+                  href="mailto:thakkardhruv440@gmail.com"
+                  className="text-slate-300 hover:text-amber-300 transition"
+                >
+                  thakkardhruv440@gmail.com
+                </a>
+              </div>
+            </footer>
           </>
         )}
 
@@ -1026,6 +1048,7 @@ export default function App() {
         {/* GAUSHALA SEVA VIEW */}
         {view === 'seva' && (
           <section className="space-y-6">
+            {/* Hero Banner */}
             <div className="relative rounded-3xl overflow-hidden border border-emerald-400/35">
               <img
                 src="./images/jalaram-gaushala.jpg"
@@ -1037,10 +1060,10 @@ export default function App() {
                   <Heart className="w-3.5 h-3.5" /> {t.sevaHeroTag}
                 </span>
                 <h1 className="text-2xl sm:text-4xl font-black text-white">{t.sevaHeroTitle}</h1>
-                <p className="text-xs sm:text-sm text-slate-200 max-w-2xl">{t.sevaHeroSub}</p>
+                <p className="text-xs sm:text-sm text-slate-200 max-w-3xl">{t.sevaHeroSub}</p>
                 <div className="flex flex-wrap gap-2 pt-1 text-xs">
                   <a
-                    href={GAUSHALA_URL}
+                    href={GAUSHALA_FACTS.website}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-black"
@@ -1048,15 +1071,70 @@ export default function App() {
                     <span>jalaramgauseva.com</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
-                  <span className="px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 font-bold text-amber-300">
-                    {t.rescueLine}
+                  <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 font-bold text-amber-300">
+                    <Phone className="w-3.5 h-3.5" /> {t.rescueLine}
+                  </span>
+                  <span className="px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 font-bold text-slate-200">
+                    Ahmedabad Office: {GAUSHALA_FACTS.ahmedabadOffice}
                   </span>
                 </div>
               </div>
             </div>
 
+            {/* Native Verified Gaushala Activities Showcase */}
+            <div className="glass-card rounded-2xl p-5 border border-emerald-400/25 space-y-5">
+              <div>
+                <h2 className="text-lg font-black text-white">{t.sevaAboutTitle}</h2>
+                <p className="text-xs text-slate-400 mt-0.5">{GAUSHALA_FACTS.trustReg}</p>
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-3.5 text-xs">
+                {GAUSHALA_FACTS.pillars.map((pillar) => (
+                  <div key={pillar.titleEn} className="rounded-xl bg-navy-950/75 border border-white/10 p-4 space-y-1.5">
+                    <div className="font-black text-emerald-300 text-sm">
+                      {lang === 'gu' ? pillar.titleGu : pillar.titleEn}
+                    </div>
+                    <p className="text-slate-300 leading-relaxed">
+                      {lang === 'gu' ? pillar.descGu : pillar.descEn}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {/* 5-Stage Color-Coded Hospital Recovery */}
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-2 text-xs font-black text-amber-300 uppercase tracking-wider">
+                  <Stethoscope className="w-4 h-4" />
+                  <span>{t.sevaRecoveryTitle}</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+                  {GAUSHALA_FACTS.recoveryStages.map((s, idx) => (
+                    <div key={s.stage} className="rounded-xl bg-navy-950/80 border border-white/10 p-3 space-y-1">
+                      <div className="text-[10px] font-black text-amber-400">STAGE {idx + 1} · {s.stage}</div>
+                      <div className="text-slate-200 font-semibold">{lang === 'gu' ? s.labelGu : s.labelEn}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Transparent Seva Tiers */}
+              <div className="space-y-2.5">
+                <div className="text-xs font-black text-emerald-300 uppercase tracking-wider">{t.sevaTiersTitle}</div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+                  {GAUSHALA_FACTS.sevaTiers.map((tier) => (
+                    <div key={tier.amount} className="rounded-xl bg-emerald-500/10 border border-emerald-400/30 p-3 text-center">
+                      <div className="text-base font-black text-white">{tier.amount}</div>
+                      <div className="text-[11px] text-emerald-200 mt-0.5">
+                        {lang === 'gu' ? tier.labelGu : tier.labelEn}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Announce Pledge + Live Board */}
             <div className="grid lg:grid-cols-12 gap-5">
-              {/* Announce Pledge Form */}
               <form onSubmit={handleAnnouncePledge} className="lg:col-span-5 glass-card rounded-2xl p-5 border border-amber-400/30 space-y-3 text-xs">
                 <div className="flex items-center gap-2">
                   <Megaphone className="w-5 h-5 text-amber-400" />
@@ -1084,26 +1162,36 @@ export default function App() {
                   />
                 </div>
 
-                <div className="grid grid-cols-3 gap-1.5">
-                  {(['player', 'team', 'match'] as const).map((tp) => (
-                    <button
-                      type="button"
-                      key={tp}
-                      onClick={() => {
-                        setTargetType(tp);
-                        if (tp === 'team') setTargetName(teams[0].name);
-                        if (tp === 'player') setTargetName(allPlayerOptions[0] || 'Parth Tanna');
-                      }}
-                      className={`py-2 rounded-xl font-extrabold ${
-                        targetType === tp ? 'bg-amber-500 text-navy-950' : 'bg-white/10 text-slate-300'
-                      }`}
-                    >
-                      {tp === 'player' ? t.targetPlayer : tp === 'team' ? t.targetTeam : t.targetMatch}
-                    </button>
-                  ))}
+                {/* 4 Categories: Player, Team, Match, Tournament */}
+                <div className="space-y-1">
+                  <label className="font-bold text-slate-300">{t.targetTypeLabel}</label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    {(['player', 'team', 'match', 'tournament'] as PledgeTargetType[]).map((tp) => (
+                      <button
+                        type="button"
+                        key={tp}
+                        onClick={() => {
+                          setTargetType(tp);
+                          if (tp === 'team') setTargetName(teams[0].name);
+                          if (tp === 'player') setTargetName(allPlayerOptions[0] || 'Parth Tanna');
+                        }}
+                        className={`py-2 px-1.5 rounded-xl font-extrabold text-[11px] ${
+                          targetType === tp ? 'bg-amber-500 text-navy-950' : 'bg-white/10 text-slate-300'
+                        }`}
+                      >
+                        {tp === 'player'
+                          ? t.targetPlayer
+                          : tp === 'team'
+                          ? t.targetTeam
+                          : tp === 'match'
+                          ? t.targetMatch
+                          : t.targetTournament}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                {targetType !== 'match' && (
+                {(targetType === 'player' || targetType === 'team') && (
                   <div className="space-y-1">
                     <label className="font-bold text-slate-300">{t.selectTargetLabel}</label>
                     <select
@@ -1134,12 +1222,11 @@ export default function App() {
                       onChange={(e) => setTriggerEvent(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl bg-navy-950 border border-white/15 text-white"
                     >
-                      <option>Every Boundary (4)</option>
-                      <option>Every Six (6)</option>
-                      <option>Every Wicket</option>
-                      <option>Every Catch / Stumping</option>
-                      <option>Every Fifty (50+)</option>
-                      <option>Match Win</option>
+                      {allSevaEvents.map((ev) => (
+                        <option key={ev} value={ev}>
+                          {ev}
+                        </option>
+                      ))}
                     </select>
                   </div>
                   <div className="space-y-1">
@@ -1153,6 +1240,23 @@ export default function App() {
                       className="w-full px-3 py-2 rounded-xl bg-navy-950 border border-white/15 text-white font-bold"
                     />
                   </div>
+                </div>
+
+                {/* Add & Save Custom Event */}
+                <div className="flex gap-1.5">
+                  <input
+                    value={customEventInput}
+                    onChange={(e) => setCustomEventInput(e.target.value)}
+                    placeholder={t.customEventPlaceholder}
+                    className="flex-1 px-3 py-2 rounded-xl bg-navy-950 border border-white/15 text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveCustomEvent}
+                    className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-amber-300 font-extrabold shrink-0"
+                  >
+                    {t.addCustomEventBtn}
+                  </button>
                 </div>
 
                 <button
@@ -1171,8 +1275,10 @@ export default function App() {
                     <p className="text-xs text-slate-400">{t.livePledgeWallSub}</p>
                   </div>
                   <div className="text-right">
-                    <div className="text-lg font-black text-emerald-400">{formatINR(sevaTotal)}</div>
-                    <div className="text-[10px] text-slate-400">Live Seva Total</div>
+                    <div className="text-lg font-black text-emerald-400">{displaySevaAmount}</div>
+                    <div className="text-[10px] text-slate-400">
+                      {displayGaumataDays} {t.gaumataDays}
+                    </div>
                   </div>
                 </div>
 
@@ -1206,6 +1312,7 @@ export default function App() {
                         </button>
                         <button
                           onClick={() => setSharePledge(p)}
+                          aria-label="Share pledge card"
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white font-bold"
                         >
                           <Share2 className="w-3.5 h-3.5" />
@@ -1223,6 +1330,37 @@ export default function App() {
         {view === 'committee' && (
           <section className="space-y-6">
             <h1 className="text-2xl font-black text-white">{t.committeeTitle}</h1>
+
+            {/* 10 Organizing Committee Members (No Phone Numbers) */}
+            <div className="glass-card rounded-2xl p-5 border border-amber-400/25 space-y-3">
+              <div>
+                <h2 className="text-lg font-black text-amber-400">{t.committeeMembersTitle}</h2>
+                <p className="text-xs text-slate-400">{t.committeeMembersSub}</p>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 text-xs">
+                {COMMITTEE_MEMBERS.map((member, idx) => (
+                  <div key={member.name} className="rounded-xl bg-navy-950/75 border border-white/10 p-3.5 space-y-1">
+                    <div className="text-[10px] font-black text-amber-400 uppercase">Member #{idx + 1}</div>
+                    <div className="font-black text-white text-sm">{member.name}</div>
+                    <div className="text-[11px] text-slate-400">{member.role}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Official 6 Tournament Days */}
+            <div className="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
+              <h2 className="text-base font-black text-white">{t.officialDaysTitle}</h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+                {OFFICIAL_MATCH_DAYS.map((day) => (
+                  <div key={day.date} className="rounded-xl bg-navy-950/75 border border-white/10 p-3 space-y-1">
+                    <div className="font-black text-amber-400">{day.date}</div>
+                    <div className="text-slate-300 text-[11px]">{lang === 'gu' ? day.labelGu : day.labelEn}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
             <div className="grid lg:grid-cols-2 gap-5">
               <div className="glass-card rounded-2xl p-5 border border-white/10 space-y-3 text-xs">
                 <h2 className="text-base font-black text-amber-400">{t.venueTitle}</h2>
@@ -1245,14 +1383,14 @@ export default function App() {
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                    <span>Day–Night 15 Overs Tennis Ball · Dec 17–27, 2026 · Organized by Parkar Yuva Mandal & PPL 09 Committee.</span>
+                    <span>Day–Night 15 Overs Tennis Ball · Dec 18–27, 2026 · Organized by Parkar Yuva Mandal & PPL 09 Committee.</span>
                   </li>
                 </ul>
 
                 <div className="rounded-xl bg-indigo-500/15 border border-indigo-400/35 p-4 space-y-2">
                   <div className="font-black text-indigo-200 text-sm">{t.adminStudioTitle}</div>
                   <p className="text-slate-300">
-                    Update match scores, verify Gaushala pledges, and auto-recalculate NRR & Points Tables in 60 seconds.
+                    Upload Gaushala donation Excel/CSV files or receipt photos for verified recalculation and website publishing.
                   </p>
                   <button
                     onClick={() => setShowAdminModal(true)}
@@ -1283,14 +1421,13 @@ export default function App() {
         ))}
       </nav>
 
-      {/* PUBLIC SCORECARD MODAL */}
+      {/* NATIVE SCORECARD & BALL-BY-BALL MODAL (Zero CricHeroes Links) */}
       {activeScorecardMatch && teamMap[activeScorecardMatch.team1] && teamMap[activeScorecardMatch.team2] && (
         <ScorecardModal
           match={activeScorecardMatch}
           team1={teamMap[activeScorecardMatch.team1]}
           team2={teamMap[activeScorecardMatch.team2]}
           onClose={() => setScorecardMatchId(null)}
-          onEditAdmin={() => openAdminForMatch(activeScorecardMatch.id)}
         />
       )}
 
@@ -1308,7 +1445,7 @@ export default function App() {
                   </div>
                 </div>
               </div>
-              <button onClick={() => setSelectedTeam(null)} className="p-1.5 rounded-lg bg-white/10 text-white">
+              <button onClick={() => setSelectedTeam(null)} aria-label="Close squad modal" className="p-1.5 rounded-lg bg-white/10 text-white">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -1327,7 +1464,7 @@ export default function App() {
               </div>
             ) : (
               <div className="rounded-xl bg-navy-950/75 p-4 text-xs text-slate-300">
-                Team verified on CricHeroes Eve's Garden fixtures. Upload auction sheet in Committee Admin to populate all 13 players.
+                Team verified for PPL 09. Full 13-player roster will appear once the remaining auction sheet is added.
               </div>
             )}
           </div>
@@ -1340,7 +1477,7 @@ export default function App() {
           <form onSubmit={handleAuthSubmit} className="w-full max-w-md glass-card rounded-2xl border border-white/15 p-5 space-y-4 text-xs" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h3 className="text-base font-black text-white">{t.authTitle}</h3>
-              <button type="button" onClick={() => setShowAuthModal(false)} className="p-1.5 rounded-lg bg-white/10 text-white">
+              <button type="button" onClick={() => setShowAuthModal(false)} aria-label="Close sign in" className="p-1.5 rounded-lg bg-white/10 text-white">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -1402,76 +1539,16 @@ export default function App() {
         </div>
       )}
 
-      {/* COMMITTEE ADMIN MODAL */}
+      {/* COMMITTEE ADMIN DONATION UPLOADER MODAL */}
       {showAdminModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 overflow-y-auto" onClick={() => setShowAdminModal(false)}>
-          <div className="w-full max-w-lg glass-card rounded-2xl border border-indigo-400/40 p-5 space-y-4 text-xs my-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-black text-white">{t.adminStudioTitle}</h3>
-              <button onClick={() => setShowAdminModal(false)} className="p-1.5 rounded-lg bg-white/10 text-white">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            {!adminUnlocked ? (
-              <form onSubmit={handleAdminUnlock} className="space-y-3">
-                <p className="text-slate-300">Enter Committee Admin PIN (demo PIN: <strong>2026</strong>; backed by Supabase RBAC in production).</p>
-                <input
-                  type="password"
-                  value={adminPinInput}
-                  onChange={(e) => setAdminPinInput(e.target.value)}
-                  placeholder="Enter PIN (2026)"
-                  className="w-full px-3 py-2 rounded-xl bg-navy-950 border border-white/15 text-white"
-                />
-                <button type="submit" className="w-full py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-black">
-                  Unlock Admin Studio
-                </button>
-              </form>
-            ) : (
-              <form key={editMatchObj.id} onSubmit={handleAdminScoreSave} className="space-y-3">
-                <select
-                  value={adminEditMatchId}
-                  onChange={(e) => setAdminEditMatchId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-navy-950 border border-white/15 text-white font-bold"
-                >
-                  {matches.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      Match {m.no}: {teamMap[m.team1]?.short} vs {teamMap[m.team2]?.short} ({m.status})
-                    </option>
-                  ))}
-                </select>
-                <div className="grid grid-cols-2 gap-2">
-                  <select name="status" defaultValue={editMatchObj.status} className="px-3 py-2 rounded-xl bg-navy-950 border border-white/15 text-white">
-                    <option value="upcoming">Upcoming</option>
-                    <option value="live">Live</option>
-                    <option value="completed">Completed</option>
-                  </select>
-                  <select name="winner" defaultValue={editMatchObj.winner || ''} className="px-3 py-2 rounded-xl bg-navy-950 border border-white/15 text-white">
-                    <option value="">No Winner Yet</option>
-                    <option value={editMatchObj.team1}>{teamMap[editMatchObj.team1]?.name}</option>
-                    <option value={editMatchObj.team2}>{teamMap[editMatchObj.team2]?.name}</option>
-                  </select>
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  <input name="t1Runs" type="number" defaultValue={editMatchObj.t1Runs ?? ''} placeholder="T1 Runs" className="px-2.5 py-2 rounded-xl bg-navy-950 border border-white/15 text-white" />
-                  <input name="t1Wkts" type="number" defaultValue={editMatchObj.t1Wkts ?? ''} placeholder="T1 Wkts" className="px-2.5 py-2 rounded-xl bg-navy-950 border border-white/15 text-white" />
-                  <input name="t1Overs" type="number" step="0.1" defaultValue={editMatchObj.t1Overs ?? ''} placeholder="T1 Ov" className="px-2.5 py-2 rounded-xl bg-navy-950 border border-white/15 text-white" />
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  <input name="t2Runs" type="number" defaultValue={editMatchObj.t2Runs ?? ''} placeholder="T2 Runs" className="px-2.5 py-2 rounded-xl bg-navy-950 border border-white/15 text-white" />
-                  <input name="t2Wkts" type="number" defaultValue={editMatchObj.t2Wkts ?? ''} placeholder="T2 Wkts" className="px-2.5 py-2 rounded-xl bg-navy-950 border border-white/15 text-white" />
-                  <input name="t2Overs" type="number" step="0.1" defaultValue={editMatchObj.t2Overs ?? ''} placeholder="T2 Ov" className="px-2.5 py-2 rounded-xl bg-navy-950 border border-white/15 text-white" />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <input name="fours" type="number" defaultValue={editMatchObj.fours} placeholder="Total 4s" className="px-2.5 py-2 rounded-xl bg-navy-950 border border-white/15 text-white" />
-                  <input name="sixes" type="number" defaultValue={editMatchObj.sixes} placeholder="Total 6s" className="px-2.5 py-2 rounded-xl bg-navy-950 border border-white/15 text-white" />
-                </div>
-                <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-black">
-                  Save Scorecard & Recalculate Points Table
-                </button>
-              </form>
-            )}
-          </div>
-        </div>
+        <AdminDonationModal
+          unlocked={adminUnlocked}
+          onUnlock={handleAdminUnlock}
+          uploads={donationUploads}
+          onAddUpload={(item) => setDonationUploads((prev) => [item, ...prev])}
+          onDeleteUpload={(id) => setDonationUploads((prev) => prev.filter((u) => u.id !== id))}
+          onClose={() => setShowAdminModal(false)}
+        />
       )}
 
       {/* WHATSAPP SHARE CARD MODAL */}
@@ -1480,7 +1557,7 @@ export default function App() {
           <div className="w-full max-w-md rounded-2xl bg-gradient-to-br from-navy-900 to-emerald-950 border border-amber-400/50 p-5 space-y-3 text-xs" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <span className="font-black text-amber-400 uppercase tracking-wider">PPL 09 · Khushi ni Seva Card</span>
-              <button onClick={() => setSharePledge(null)} className="p-1 rounded-lg bg-white/10 text-white">
+              <button onClick={() => setSharePledge(null)} aria-label="Close share card" className="p-1 rounded-lg bg-white/10 text-white">
                 <X className="w-4 h-4" />
               </button>
             </div>

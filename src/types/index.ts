@@ -24,6 +24,36 @@ export interface VeteranPlayer {
   city: string;
 }
 
+export interface CommitteeMember {
+  name: string;
+  role: string;
+}
+
+export interface BattingLine {
+  name: string;
+  dismissal: string;
+  runs: number;
+  balls: number;
+  fours: number;
+  sixes: number;
+}
+
+export interface BowlingLine {
+  name: string;
+  overs: string;
+  maidens: number;
+  runs: number;
+  wickets: number;
+}
+
+export interface BallEvent {
+  over: string;
+  bowler: string;
+  batter: string;
+  runs: string;
+  commentary: string;
+}
+
 export interface Match {
   id: string;
   no: number;
@@ -45,19 +75,38 @@ export interface Match {
   topBatter?: { name: string; runs: number; balls: number };
   topBowler?: { name: string; wkts: number; runs: number };
   note?: string;
+  innings1Batting?: BattingLine[];
+  innings1Bowling?: BowlingLine[];
+  innings2Batting?: BattingLine[];
+  innings2Bowling?: BowlingLine[];
+  ballByBall?: BallEvent[];
 }
+
+export type PledgeTargetType = 'player' | 'team' | 'match' | 'tournament';
 
 export interface Pledge {
   id: string;
   donor: string;
   relation: string;
-  targetType: 'player' | 'team' | 'match';
+  targetType: PledgeTargetType;
   targetName: string;
   trigger: string;
   amount: number;
   hits: number;
   isSample: boolean;
   time: string;
+}
+
+export interface DonationUpload {
+  id: string;
+  type: 'excel' | 'photo';
+  fileName: string;
+  uploadedAt: string;
+  donorOrLabel: string;
+  rowCount?: number;
+  amount: number;
+  previewDataUrl?: string;
+  notes?: string;
 }
 
 export interface StandingRow {
