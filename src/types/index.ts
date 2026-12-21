@@ -211,9 +211,11 @@ export interface Pledge {
   time: string;
 }
 
+export type DonationEntryType = 'overall' | 'daily' | 'weekly' | 'line-item' | 'excel' | 'photo';
+
 export interface DonationUpload {
   id: string;
-  type: 'excel' | 'photo';
+  type: DonationEntryType;
   fileName: string;
   uploadedAt: string;
   donorOrLabel: string;

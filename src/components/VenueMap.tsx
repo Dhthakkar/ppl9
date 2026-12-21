@@ -31,7 +31,7 @@ export const VenueMap: React.FC<Props> = ({ lang }) => {
 
     gaushalaMarkerRef.current = L.marker(GAUSHALA_COORDS)
       .addTo(map)
-      .bindPopup('<b>Shree Jalaram Gaushala, Bhabhar</b><br/>NH 68, Banaskantha · 14,000+ Cows');
+      .bindPopup('<b>Shree Jalaram Gaushala, Bhabhar</b><br/>Bhabhar, Banaskantha · jalaramgauseva.org');
 
     mapRef.current = map;
     const timer = setTimeout(() => map.invalidateSize(), 150);

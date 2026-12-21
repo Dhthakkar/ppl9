@@ -32,6 +32,10 @@ import {
   Phone,
   Stethoscope,
   History,
+  Trash2,
+  Copy,
+  Landmark,
+  Upload,
 } from 'lucide-react';
 import {
   DonationUpload,
@@ -83,6 +87,8 @@ const YOUTUBE_CHANNEL_URL = 'https://www.youtube.com/@SKY_CRICKET_LIVE';
 const YOUTUBE_PLAYLIST_URL = 'https://www.youtube.com/playlist?list=PLNBTOFCP4qW4';
 const INSTAGRAM_URL = 'https://www.instagram.com/ppl_season_9/';
 const DEVELOPER_GITHUB_URL = 'https://github.com/Dhthakkar';
+const SHOW_AUTH_UI = false;
+const COMMITTEE_PASSCODE = 'PPL09@Seva2026';
 
 function loadState<T>(key: string, fallback: T): T {
   try {
@@ -127,8 +133,29 @@ export default function App() {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [adminUnlocked, setAdminUnlocked] = useState(false);
+  const [pendingDeletePledgeId, setPendingDeletePledgeId] = useState<string | null>(null);
+  const [pledgePinInput, setPledgePinInput] = useState('');
+  const [siteViews, setSiteViews] = useState<number>(1);
   const [sharePledge, setSharePledge] = useState<Pledge | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const countKey = 'ppl09_site_views_v1';
+      const sessionKey = 'ppl09_site_view_counted';
+      const current = Number(localStorage.getItem(countKey) || '0');
+      if (!sessionStorage.getItem(sessionKey)) {
+        const next = current + 1;
+        localStorage.setItem(countKey, String(next));
+        sessionStorage.setItem(sessionKey, '1');
+        setSiteViews(next);
+      } else {
+        setSiteViews(Math.max(1, current));
+      }
+    } catch {
+      setSiteViews(1);
+    }
+  }, []);
 
   // Auth form
   const [authTab, setAuthTab] = useState<'phone' | 'email'>('phone');
@@ -256,6 +283,12 @@ export default function App() {
   const hasVerifiedSevaTotal = verifiedSevaTotal > 0;
   const displaySevaAmount = hasVerifiedSevaTotal ? formatINR(verifiedSevaTotal) : '₹XX,XXX';
   const displayGaumataDays = hasVerifiedSevaTotal ? String(Math.floor(verifiedSevaTotal / 50)) : 'XX';
+  const uploadedCollectionTotal = useMemo(
+    () => donationUploads.reduce((sum, u) => sum + Number(u.amount || 0), 0),
+    [donationUploads]
+  );
+  const onlyOverallUploaded =
+    donationUploads.length > 0 && donationUploads.every((u) => u.type === 'overall');
 
   const allPlayerOptions = useMemo(() => {
     const list: string[] = [];
@@ -369,6 +402,34 @@ export default function App() {
     showToast(lang === 'gu' ? '+૧ હિટ ઉમેરાયું! ગૌશાળા કુલ અપડેટ થયું.' : '+1 Hit recorded! Gaushala total updated.');
   };
 
+  const requestRemovePledge = (id: string) => {
+    if (adminUnlocked) {
+      setPledges((prev) => prev.filter((p) => p.id !== id));
+      showToast(lang === 'gu' ? 'સેવા જાહેરાત દૂર કરવામાં આવી.' : 'Pledge removed from live board.');
+    } else {
+      setPendingDeletePledgeId(id);
+      setPledgePinInput('');
+    }
+  };
+
+  const confirmPledgeRemovalWithPin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pledgePinInput.trim() === COMMITTEE_PASSCODE && pendingDeletePledgeId) {
+      setAdminUnlocked(true);
+      setPledges((prev) => prev.filter((p) => p.id !== pendingDeletePledgeId));
+      setPendingDeletePledgeId(null);
+      setPledgePinInput('');
+      showToast(lang === 'gu' ? 'કમિટી પાસવર્ડ માન્ય · સેવા જાહેરાત દૂર થઈ.' : 'Committee verified · Pledge removed.');
+    } else {
+      showToast(lang === 'gu' ? 'ખોટો કમિટી પાસવર્ડ.' : 'Invalid Committee password.');
+    }
+  };
+
+  const copyBankField = (fieldLabel: string, value: string) => {
+    navigator.clipboard?.writeText(value);
+    showToast(lang === 'gu' ? `${fieldLabel} કોપી થયું!` : `${fieldLabel} copied!`);
+  };
+
   const handleAuthSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!otpSent) {
@@ -390,11 +451,11 @@ export default function App() {
   };
 
   const handleAdminUnlock = (pin: string) => {
-    if (pin.trim() === '2026') {
+    if (pin.trim() === COMMITTEE_PASSCODE) {
       setAdminUnlocked(true);
-      showToast('Committee Donation Uploader unlocked');
+      showToast(lang === 'gu' ? 'કમિટી કલેક્શન મેનેજર અનલોક થયું.' : 'Committee Collection Manager unlocked.');
     } else {
-      showToast('Invalid PIN. Demo Committee PIN is 2026.');
+      showToast(lang === 'gu' ? 'ખોટો કમિટી પાસવર્ડ.' : 'Invalid Committee password.');
     }
   };
 
@@ -426,7 +487,7 @@ export default function App() {
               <Heart className="w-3 h-3 fill-amber-400" /> {t.tickerBadge}
             </span>
             <span>
-              Shree Jalaram Gaushala, Bhabhar: <strong>{displaySevaAmount}</strong> · 14,000+ Cows & 24/7 ICU Hospital
+              Shree Jalaram Gaushala, Bhabhar: <strong>{displaySevaAmount}</strong> · Daily Need: {GAUSHALA_FACTS.dailyOperationalCost} · jalaramgauseva.org
             </span>
           </div>
           <div className="hidden sm:flex items-center gap-3 text-[11px]">
@@ -492,13 +553,15 @@ export default function App() {
               </button>
             </div>
 
-            <button
-              onClick={() => setShowAuthModal(true)}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white"
-            >
-              <UserCheck className="w-3.5 h-3.5 text-amber-400" />
-              <span>{user.mode === 'guest' ? t.guestSignIn : user.name}</span>
-            </button>
+            {SHOW_AUTH_UI && (
+              <button
+                onClick={() => setShowAuthModal(true)}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white"
+              >
+                <UserCheck className="w-3.5 h-3.5 text-amber-400" />
+                <span>{user.mode === 'guest' ? t.guestSignIn : user.name}</span>
+              </button>
+            )}
 
             <button
               onClick={() => setShowAdminModal(true)}
@@ -570,7 +633,7 @@ export default function App() {
                       {t.heroSevaLabel}
                     </span>
                     <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black shrink-0">
-                      SINCE 1980
+                      TRUST E-1213
                     </span>
                   </div>
                   <div className="flex items-baseline justify-between gap-2">
@@ -581,12 +644,12 @@ export default function App() {
                   </div>
                   <div className="grid grid-cols-2 gap-2.5 text-xs">
                     <div className="rounded-xl bg-navy-950/70 p-3 border border-white/10">
-                      <div className="text-lg font-black text-amber-400">14,000+</div>
-                      <div className="text-slate-300">Cows, Bulls & Calves</div>
+                      <div className="text-lg font-black text-amber-400">₹3,00,000</div>
+                      <div className="text-slate-300">Daily Operational Need</div>
                     </div>
                     <div className="rounded-xl bg-navy-950/70 p-3 border border-white/10">
-                      <div className="text-lg font-black text-emerald-400">22+</div>
-                      <div className="text-slate-300">24/7 Rescue Ambulances</div>
+                      <div className="text-lg font-black text-emerald-400">₹50 / Day</div>
+                      <div className="text-slate-300">1 Gaumata Nibhav</div>
                     </div>
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-slate-300 pt-1">
@@ -803,29 +866,37 @@ export default function App() {
               </div>
             </section>
 
-            {/* Subtle Developer Credit (Quiet, Non-Promotional) */}
-            <footer className="rounded-2xl bg-navy-900/50 border border-white/10 px-5 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-slate-400">
-              <div>
-                <span className="font-bold text-slate-200">{t.devCreditTitle}</span>
-                <span className="mx-2 text-slate-600">·</span>
-                <span>{t.devCreditBio}</span>
+            {/* Developer Recognition (Clean Visibility, Non-Promotional) + Quiet Visitor Counter */}
+            <footer className="rounded-2xl bg-navy-900/70 border border-white/15 px-5 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-slate-300">
+              <div className="flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-500/25 to-indigo-500/25 border border-amber-400/40 flex items-center justify-center text-sm font-black text-amber-300 shrink-0">
+                  DT
+                </div>
+                <div className="space-y-0.5">
+                  <div className="font-extrabold text-white text-[13px]">{t.devCreditTitle}</div>
+                  <div className="text-slate-400 text-[11px]">{t.devCreditBio}</div>
+                </div>
               </div>
               <div className="flex flex-wrap items-center gap-3 text-[11px]">
                 <a
                   href={DEVELOPER_GITHUB_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-slate-300 hover:text-amber-300 transition"
+                  className="text-slate-300 hover:text-amber-300 transition font-semibold"
                 >
                   github.com/Dhthakkar
                 </a>
                 <span className="text-slate-600">·</span>
                 <a
                   href="mailto:thakkardhruv440@gmail.com"
-                  className="text-slate-300 hover:text-amber-300 transition"
+                  className="text-slate-300 hover:text-amber-300 transition font-semibold"
                 >
                   thakkardhruv440@gmail.com
                 </a>
+                <span className="text-slate-700">·</span>
+                <span className="text-slate-500 text-[10px] tabular-nums">
+                  Views: {siteViews.toLocaleString('en-IN')}
+                </span>
               </div>
             </footer>
           </>
@@ -1514,14 +1585,28 @@ export default function App() {
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-black"
                   >
-                    <span>jalaramgauseva.com</span>
+                    <span>jalaramgauseva.org</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
+                  <a
+                    href={GAUSHALA_FACTS.donateUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-navy-950 font-black"
+                  >
+                    <Heart className="w-3.5 h-3.5" />
+                    <span>{lang === 'gu' ? 'ઓનલાઈન દાન કરો' : 'Donate Online'}</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                  <button
+                    onClick={() => setShowAdminModal(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/35 border border-indigo-400/40 font-extrabold text-indigo-200"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{t.sevaCommitteeUploadBtn}</span>
+                  </button>
                   <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 font-bold text-amber-300">
                     <Phone className="w-3.5 h-3.5" /> {t.rescueLine}
-                  </span>
-                  <span className="px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 font-bold text-slate-200">
-                    Ahmedabad Office: {GAUSHALA_FACTS.ahmedabadOffice}
                   </span>
                 </div>
               </div>
@@ -1563,10 +1648,10 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Transparent Seva Tiers */}
+              {/* Transparent Seva Tiers (Verified from jalaramgauseva.org/donate.html) */}
               <div className="space-y-2.5">
                 <div className="text-xs font-black text-emerald-300 uppercase tracking-wider">{t.sevaTiersTitle}</div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
                   {GAUSHALA_FACTS.sevaTiers.map((tier) => (
                     <div key={tier.amount} className="rounded-xl bg-emerald-500/10 border border-emerald-400/30 p-3 text-center">
                       <div className="text-base font-black text-white">{tier.amount}</div>
@@ -1575,6 +1660,135 @@ export default function App() {
                       </div>
                     </div>
                   ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Adaptive Official Committee Collection Display */}
+            {donationUploads.length > 0 && (
+              <div className="glass-card rounded-2xl p-5 border border-amber-400/35 space-y-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                    <h2 className="text-base font-black text-white">{t.sevaOfficialCollected}</h2>
+                  </div>
+                  <span className="text-2xl font-black text-emerald-400">
+                    {formatINR(uploadedCollectionTotal)}
+                  </span>
+                </div>
+
+                {onlyOverallUploaded ? (
+                  <p className="text-slate-300">
+                    {donationUploads[0]?.donorOrLabel || 'Overall PPL 09 Gaushala Donation Collected'}
+                    {donationUploads[0]?.notes ? ` · ${donationUploads[0].notes}` : ''}
+                  </p>
+                ) : (
+                  <div className="grid sm:grid-cols-2 gap-2.5">
+                    {donationUploads.map((item) => (
+                      <div
+                        key={item.id}
+                        className="rounded-xl bg-navy-950/75 border border-white/10 p-3 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-200 text-[10px] font-black uppercase">
+                              {item.type}
+                            </span>
+                            <span className="font-bold text-white truncate">{item.donorOrLabel || item.fileName}</span>
+                          </div>
+                          {item.notes && <div className="text-[11px] text-slate-400 mt-0.5 truncate">{item.notes}</div>}
+                        </div>
+                        <div className="font-black text-emerald-400 shrink-0">{formatINR(item.amount)}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* How to Donate Directly — Verified SBI Bhabhar Bank Transfer & Online Portal */}
+            <div className="glass-card rounded-2xl p-5 border border-emerald-400/30 space-y-4 text-xs">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Landmark className="w-5 h-5 text-emerald-400" />
+                    <h2 className="text-base font-black text-white">{t.sevaDonateTitle}</h2>
+                  </div>
+                  <p className="text-slate-400 mt-0.5">{t.sevaDonateSub}</p>
+                </div>
+                <a
+                  href={GAUSHALA_FACTS.donateUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-black"
+                >
+                  <span>{lang === 'gu' ? 'ઓનલાઈન / UPI પોર્ટલ' : 'Online / UPI Portal'}</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                <div className="rounded-xl bg-navy-950/75 border border-white/10 p-3">
+                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Account Name</div>
+                  <div className="font-black text-white mt-0.5">{GAUSHALA_FACTS.bankDetails.trustName}</div>
+                </div>
+                <div className="rounded-xl bg-navy-950/75 border border-white/10 p-3">
+                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Bank &amp; Branch</div>
+                  <div className="font-black text-white mt-0.5">{GAUSHALA_FACTS.bankDetails.bankName}</div>
+                </div>
+                <div className="rounded-xl bg-navy-950/75 border border-white/10 p-3 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Account Number</div>
+                    <div className="font-black text-amber-300 text-sm mt-0.5 tabular-nums">
+                      {GAUSHALA_FACTS.bankDetails.accountNo}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => copyBankField('Account No.', GAUSHALA_FACTS.bankDetails.accountNo)}
+                    aria-label="Copy Account Number"
+                    className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <div className="rounded-xl bg-navy-950/75 border border-white/10 p-3 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">IFSC Code</div>
+                    <div className="font-black text-emerald-300 text-sm mt-0.5">
+                      {GAUSHALA_FACTS.bankDetails.ifsc}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => copyBankField('IFSC Code', GAUSHALA_FACTS.bankDetails.ifsc)}
+                    aria-label="Copy IFSC Code"
+                    className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <div className="rounded-xl bg-navy-950/75 border border-white/10 p-3 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">PAN · Trust Reg.</div>
+                    <div className="font-bold text-white mt-0.5">
+                      {GAUSHALA_FACTS.bankDetails.pan} · {GAUSHALA_FACTS.bankDetails.trustRegNo}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => copyBankField('PAN', GAUSHALA_FACTS.bankDetails.pan)}
+                    aria-label="Copy PAN"
+                    className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <div className="rounded-xl bg-navy-950/75 border border-white/10 p-3">
+                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Official Contact</div>
+                  <div className="font-bold text-slate-200 mt-0.5">
+                    {GAUSHALA_FACTS.rescueLine} · {GAUSHALA_FACTS.bankDetails.email}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1762,6 +1976,14 @@ export default function App() {
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white font-bold"
                         >
                           <Share2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => requestRemovePledge(p.id)}
+                          aria-label="Remove pledge (Committee password required)"
+                          title="Remove pledge (Committee only)"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/30 text-rose-300 font-bold"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>
@@ -2023,6 +2245,64 @@ export default function App() {
           onDeleteUpload={(id) => setDonationUploads((prev) => prev.filter((u) => u.id !== id))}
           onClose={() => setShowAdminModal(false)}
         />
+      )}
+
+      {/* PLEDGE REMOVAL PASSWORD MODAL (COMMITTEE ONLY) */}
+      {pendingDeletePledgeId && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          onClick={() => setPendingDeletePledgeId(null)}
+        >
+          <form
+            onSubmit={confirmPledgeRemovalWithPin}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm glass-card rounded-2xl border border-rose-400/40 p-5 space-y-3 text-xs"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 font-black text-white text-sm">
+                <Lock className="w-4 h-4 text-rose-400" />
+                <span>{lang === 'gu' ? 'કમિટી ચકાસણી' : 'Committee Verification'}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingDeletePledgeId(null)}
+                aria-label="Close verification modal"
+                className="p-1 rounded-lg bg-white/10 text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-slate-300">
+              {lang === 'gu'
+                ? 'આ સેવા જાહેરાત દૂર કરવા માટે કમિટી પાસવર્ડ દાખલ કરો.'
+                : 'Enter the Committee password to remove this pledge from the live board.'}
+            </p>
+            <input
+              type="password"
+              required
+              autoFocus
+              value={pledgePinInput}
+              onChange={(e) => setPledgePinInput(e.target.value)}
+              placeholder={lang === 'gu' ? 'કમિટી પાસવર્ડ' : 'Enter Committee Password'}
+              className="w-full px-3 py-2.5 rounded-xl bg-navy-950 border border-white/15 text-white"
+            />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingDeletePledgeId(null)}
+                className="flex-1 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 font-bold"
+              >
+                {lang === 'gu' ? 'રદ કરો' : 'Cancel'}
+              </button>
+              <button
+                type="submit"
+                className="flex-1 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-black"
+              >
+                {lang === 'gu' ? 'દૂર કરો' : 'Remove Pledge'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {/* WHATSAPP SHARE CARD MODAL */}
