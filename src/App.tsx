@@ -135,27 +135,8 @@ export default function App() {
   const [adminUnlocked, setAdminUnlocked] = useState(false);
   const [pendingDeletePledgeId, setPendingDeletePledgeId] = useState<string | null>(null);
   const [pledgePinInput, setPledgePinInput] = useState('');
-  const [siteViews, setSiteViews] = useState<number>(1);
   const [sharePledge, setSharePledge] = useState<Pledge | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-
-  useEffect(() => {
-    try {
-      const countKey = 'ppl09_site_views_v1';
-      const sessionKey = 'ppl09_site_view_counted';
-      const current = Number(localStorage.getItem(countKey) || '0');
-      if (!sessionStorage.getItem(sessionKey)) {
-        const next = current + 1;
-        localStorage.setItem(countKey, String(next));
-        sessionStorage.setItem(sessionKey, '1');
-        setSiteViews(next);
-      } else {
-        setSiteViews(Math.max(1, current));
-      }
-    } catch {
-      setSiteViews(1);
-    }
-  }, []);
 
   // Auth form
   const [authTab, setAuthTab] = useState<'phone' | 'email'>('phone');
@@ -866,7 +847,7 @@ export default function App() {
               </div>
             </section>
 
-            {/* Developer Recognition (Clean Visibility, Non-Promotional) + Quiet Visitor Counter */}
+            {/* Developer Recognition (Clean Visibility, Non-Promotional) */}
             <footer className="rounded-2xl bg-navy-900/70 border border-white/15 px-5 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-slate-300">
               <div className="flex items-center gap-3.5">
                 <div className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-500/25 to-indigo-500/25 border border-amber-400/40 flex items-center justify-center text-sm font-black text-amber-300 shrink-0">
@@ -893,10 +874,6 @@ export default function App() {
                 >
                   thakkardhruv440@gmail.com
                 </a>
-                <span className="text-slate-700">·</span>
-                <span className="text-slate-500 text-[10px] tabular-nums">
-                  Views: {siteViews.toLocaleString('en-IN')}
-                </span>
               </div>
             </footer>
           </>
