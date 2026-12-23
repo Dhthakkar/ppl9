@@ -102,8 +102,8 @@ function loadState<T>(key: string, fallback: T): T {
 export default function App() {
   const [lang, setLang] = useState<Lang>(() => loadState<Lang>(STORAGE_KEYS.lang, 'en'));
   const [view, setView] = useState<ViewId>('home');
-  const [teams] = useState<Team[]>(() => loadState<Team[]>(STORAGE_KEYS.teams, INITIAL_TEAMS));
-  const [matches] = useState<Match[]>(() => loadState<Match[]>(STORAGE_KEYS.matches, INITIAL_MATCHES));
+  const [teams] = useState<Team[]>(INITIAL_TEAMS);
+  const [matches] = useState<Match[]>(INITIAL_MATCHES);
   const [pledges, setPledges] = useState<Pledge[]>(() => loadState<Pledge[]>(STORAGE_KEYS.pledges, INITIAL_PLEDGES));
   const [customEvents, setCustomEvents] = useState<string[]>(() =>
     loadState<string[]>(STORAGE_KEYS.customEvents, [])
